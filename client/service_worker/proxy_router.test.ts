@@ -54,6 +54,20 @@ test("reset releases storage and sync references without deleting local files", 
   ).toBe("Saved draft");
 });
 
+test("only the first successful ping after an outage wakes the sync queue", async () => {
+  const router = new ProxyRouter("", "http://localhost/", {});
+  const requestSpaceSync = vi.fn();
+  const ping = vi.fn().mockRejectedValueOnce(new Error("offline"));
+  router.syncEngine = { requestSpaceSync, remote: { ping } } as any;
+  await router.checkOnline();
+  expect(router.online).toBe(false);
+  expect(requestSpaceSync).not.toHaveBeenCalled();
+  await router.checkOnline();
+  expect(router.online).toBe(true);
+  await router.checkOnline();
+  expect(requestSpaceSync).toHaveBeenCalledTimes(1);
+});
+
 test("a page attaching to a running worker updates the sync config and syncs the whole space", () => {
   // The worker kept running while its pages were away (another space was
   // open), so the server may have moved on: waiting for the next timed cycle

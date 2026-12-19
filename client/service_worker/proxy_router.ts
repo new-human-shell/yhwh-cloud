@@ -274,10 +274,16 @@ export class ProxyRouter extends EventEmitter<ProxyRouterEvents> {
   }
 
   async checkOnline() {
-    if (this.syncEngine) {
+    const engine = this.syncEngine;
+    if (engine) {
       try {
-        const serverVersion = await this.syncEngine.remote.ping();
+        const serverVersion = await engine.remote.ping();
+        if (this.syncEngine !== engine) return;
+        // Offline writes may have exhausted their immediate retry. Catch up
+        // on the first good ping, even when no editor has a live event stream.
+        const reconnected = !this.online;
         this.online = true;
+        if (reconnected) engine.requestSpaceSync();
 
         if (serverVersion) {
           const clients = await (self as any).clients.matchAll();
@@ -289,9 +295,10 @@ export class ProxyRouter extends EventEmitter<ProxyRouterEvents> {
           }
         }
       } catch {
-        this.online = false;
+        if (this.syncEngine === engine) this.online = false;
       } finally {
-        void this.emit("onlineStatusUpdated", this.online);
+        if (this.syncEngine === engine)
+          void this.emit("onlineStatusUpdated", this.online);
       }
     } else {
       console.debug(

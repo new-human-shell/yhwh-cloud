@@ -3,9 +3,6 @@ package com.thedynamiclinker.yhwh.cloud;
 import android.content.SharedPreferences;
 import android.net.Uri;
 
-import java.net.URI;
-import java.net.URISyntaxException;
-
 /** Resume inside the service worker's scope even when the server is unreachable. */
 final class Notebook {
     static final String HOME = "https://asciitomouth.com/";
@@ -42,22 +39,16 @@ final class Notebook {
         }
     }
 
+    boolean hasSelection() {
+        return preferences.contains("server") || preferences.contains("lastNotebook");
+    }
+
     boolean select(String address) {
-        try {
-            URI uri = new URI(address.trim()).parseServerAuthority();
-            String host = uri.getHost();
-            if (host == null || uri.getUserInfo() != null || uri.getQuery() != null
-                    || uri.getFragment() != null || uri.getPort() > 65535) return false;
-            boolean local = "localhost".equals(host) || "127.0.0.1".equals(host);
-            if (!("https".equals(uri.getScheme()) || (local && "http".equals(uri.getScheme())))) {
-                return false;
-            }
-            String value = uri.normalize().toASCIIString();
-            if (!value.endsWith("/")) value += "/";
-            preferences.edit().putString("server", value).remove("lastNotebook").apply();
-            return true;
-        } catch (URISyntaxException error) {
-            return false;
-        }
+        String url = ServerAddress.parse(address);
+        if (url == null) return false;
+        SharedPreferences.Editor update = preferences.edit();
+        if (!url.equals(server())) update.remove("lastNotebook");
+        update.putString("server", url).apply();
+        return true;
     }
 }

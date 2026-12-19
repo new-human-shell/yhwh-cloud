@@ -2,12 +2,20 @@
     <string name="app_name">YHWH Cloud</string>
     <string name="offline">Can’t reach %1$s</string>
     <string name="choose">Choose server</string>
-    <string name="open">Open</string>
+    <string name="open">Continue</string>
     <string name="invalid">Enter an HTTPS address or an HTTP loopback address.</string>
     <string name="retry">Try again</string>
     <string name="no_app">No app available to open this link.</string>
     <string name="save_error">Couldn’t save this file.</string>
     <string name="saved">File saved.</string>
+    <string name="label">Server address</string>
+    <string name="account">Account</string>
+    <string name="server_name">Choose server, %1$s</string>
+    <string name="hint">Enter a domain or a local notebook URL.</string>
+    <string name="expected">You’ll sign in on your server.</string>
+    <color name="paper">#D3C6AA</color>
+    <color name="muted">#A5B4AC</color>
+    <color name="field">#2D353B</color>
     <color name="everforest">#232A2E</color>
     <color name="green">#A7C080</color>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">

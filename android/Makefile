@@ -11,7 +11,7 @@ build:
 	./gradlew assembleDebug
 
 check:
-	./gradlew lintRelease
+	./gradlew testReleaseUnitTest lintRelease
 
 db:
 	@cat README.md

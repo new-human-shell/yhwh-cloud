@@ -6,15 +6,14 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
-import android.text.InputType;
-import android.widget.EditText;
-import android.webkit.ServiceWorkerController;
-import org.json.JSONArray;
-import org.json.JSONException;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
+import android.webkit.ServiceWorkerController;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -23,14 +22,22 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+import org.json.JSONArray;
+import org.json.JSONException;
 
 public final class CloudActivity extends Activity {
     private Notebook notebook;
     private static final int OPEN = 1;
     static final int SAVE = 2;
     private WebView web;
+    private View browser;
+    private View chooser;
+    private TextView server;
+    private boolean resetHistory;
     private Downloads downloads;
     private ValueCallback<Uri[]> fileSelection;
     private AlertDialog retry;
@@ -40,18 +47,39 @@ public final class CloudActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout container = new FrameLayout(this);
+        browser = getLayoutInflater().inflate(R.layout.cloud, container, false);
+        chooser = getLayoutInflater().inflate(R.layout.server_picker, container, false);
+        web = browser.findViewById(R.id.web);
+        server = browser.findViewById(R.id.server);
+        View account = browser.findViewById(R.id.account);
+        View controls = browser.findViewById(R.id.controls);
+        server.setOnClickListener(v -> chooseServer());
+        account.setOnClickListener(v -> web.loadUrl(notebook.origin() + "/.dashboard/profile"));
+        int maxFormWidth = Math.round(430 * getResources().getDisplayMetrics().density);
+        View form = chooser.findViewById(R.id.form);
+        container.addOnLayoutChangeListener((view, left, top, right, bottom, l, t, r, b) -> {
+            int width = right - left;
+            int formWidth = width > maxFormWidth ? maxFormWidth : FrameLayout.LayoutParams.MATCH_PARENT;
+            if (form.getLayoutParams().width != formWidth) {
+                var params = form.getLayoutParams();
+                params.width = formWidth;
+                form.setLayoutParams(params);
+            }
+            server.setMaxWidth(Math.round(width * 0.66f));
+        });
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             container.setOnApplyWindowInsetsListener((view, insets) -> {
                 var edges = insets.getInsets(WindowInsets.Type.systemBars()
                     | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                controls.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
                 return WindowInsets.CONSUMED;
             });
         }
-        web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.everforest));
-        container.addView(web);
+        container.addView(browser);
+        container.addView(chooser);
         setContentView(container);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -74,15 +102,16 @@ public final class CloudActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
-        if ((getPackageName() + ".SERVER").equals(getIntent().getAction())) {
+        if ((getPackageName() + ".SERVER").equals(getIntent().getAction()) || !knownServer()) {
             chooseServer();
         } else {
-            web.loadUrl(notebook.resume());
+            openBrowser(notebook.resume());
         }
     }
 
     private void back() {
-        if (web.canGoBack()) web.goBack();
+        if (chooser.getVisibility() == View.VISIBLE && knownServer()) cancelSelection();
+        else if (web.canGoBack()) web.goBack();
         else moveTaskToBack(true);
     }
 
@@ -92,26 +121,52 @@ public final class CloudActivity extends Activity {
         back();
     }
 
+    private boolean knownServer() {
+        // Version 1.0 could sign into the default host before storing an address.
+        return notebook.hasSelection() || CookieManager.getInstance().hasCookies();
+    }
+
+    private void openBrowser(String url) {
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(chooser.getWindowToken(), 0);
+        chooser.setVisibility(View.GONE);
+        browser.setVisibility(View.VISIBLE);
+        String host = Uri.parse(notebook.server()).getAuthority();
+        server.setText(host);
+        server.setContentDescription(getString(R.string.server_name, host));
+        if (url != null) web.loadUrl(url);
+    }
+
+    private void cancelSelection() {
+        openBrowser(web.getUrl() == null ? notebook.resume() : null);
+    }
+
     private void chooseServer() {
-        EditText address = new EditText(this);
-        address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        address.setText(notebook.server());
-        address.setSelectAllOnFocus(true);
-        AlertDialog picker = new AlertDialog.Builder(this)
-            .setTitle(R.string.choose)
-            .setView(address)
-            .setPositiveButton(R.string.open, null)
-            .setNegativeButton(android.R.string.cancel, (d, which) -> web.loadUrl(notebook.resume()))
-            .setOnCancelListener(d -> web.loadUrl(notebook.resume()))
-            .show();
-        picker.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+        browser.setVisibility(View.GONE);
+        chooser.setVisibility(View.VISIBLE);
+        EditText address = chooser.findViewById(R.id.address);
+        TextView hint = chooser.findViewById(R.id.hint);
+        View cancel = chooser.findViewById(R.id.cancel);
+        boolean known = knownServer();
+        cancel.setVisibility(known ? View.VISIBLE : View.GONE);
+        cancel.setOnClickListener(v -> cancelSelection());
+        chooser.findViewById(R.id.expected).setVisibility(known ? View.GONE : View.VISIBLE);
+        String current = notebook.server();
+        address.setText(Notebook.HOME.equals(current) ? Uri.parse(current).getHost() : current);
+        hint.setText(R.string.hint);
+        hint.setTextColor(getColor(R.color.muted));
+        View connect = chooser.findViewById(R.id.connect);
+        connect.setOnClickListener(v -> {
             if (!notebook.select(address.getText().toString())) {
-                address.setError(getString(R.string.invalid));
+                hint.setText(R.string.invalid);
+                hint.setTextColor(0xFFE67E80);
+                address.requestFocus();
                 return;
             }
-            picker.dismiss();
-            web.loadUrl(notebook.server());
+            resetHistory = !current.equals(notebook.server());
+            openBrowser(notebook.server());
         });
+        address.setOnEditorActionListener((field, action, event) ->
+            action == EditorInfo.IME_ACTION_GO && connect.performClick());
     }
 
     private class Navigation extends WebViewClient {
@@ -144,6 +199,10 @@ public final class CloudActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             if (!notebook.internal(Uri.parse(url))) return;
+            if (resetHistory) {
+                view.clearHistory();
+                resetHistory = false;
+            }
             view.evaluateJavascript("document.getElementById('sb-root') ? [document.baseURI] : []", result -> {
                 try {
                     JSONArray editor = new JSONArray(result);
@@ -156,6 +215,7 @@ public final class CloudActivity extends Activity {
 
         private void retryPage(WebResourceRequest request) {
             if (!request.isForMainFrame() || !notebook.internal(request.getUrl()) || isFinishing()
+                || chooser.getVisibility() == View.VISIBLE
                 || isDestroyed() || (retry != null && retry.isShowing())) return;
             retry = new AlertDialog.Builder(CloudActivity.this)
                 .setTitle(R.string.app_name).setMessage(getString(R.string.offline, notebook.origin()))

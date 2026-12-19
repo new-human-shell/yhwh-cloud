@@ -5,7 +5,18 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 
 final class ServerAddress {
+    static final String DEFAULT = "https://yhwhs.cloud/";
+    static final String LEGACY = "https://asciitomouth.com/";
+
     private ServerAddress() {}
+
+    static String initial(String saved, String lastNotebook, boolean legacyCookies) {
+        if (saved != null) return saved;
+        String prior = lastNotebook == null ? null : parse(lastNotebook);
+        if (prior != null) return URI.create(prior).resolve("/").toString();
+        // 1.0 could persist only a session cookie on the original host.
+        return legacyCookies ? LEGACY : DEFAULT;
+    }
 
     /** Bare domains use TLS. Only the Android loopback development URLs can use HTTP. */
     static String parse(String input) {

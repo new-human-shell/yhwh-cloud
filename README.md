@@ -2,6 +2,14 @@
 
 Open a directory. Write Markdown. Link notes with `[[double brackets]]`. The files belong to you.
 
+## Phone and desktop
+
+Run `npm ci && make desktop` for the Electron app or `make appimage` for a portable Linux build. The Android and Electron apps edit ordinary files inside a local **box**. No account is required. **Settings → Sync** connects a box to your own WebDAV folder. Use the corner icon to inspect progress, and **Publish** on desktop to export selected pages.
+
+[Local boxes and settings](boxes/README.md) · [Android](android/README.md) · [Install alongside an existing host](deploy/yhwhs.cloud/README.md) · [Provision a new host](docs/Provisioning.md) · [Git and media history](docs/Box-history.md)
+
+## Browser and server
+
 ```sh
 npm ci
 make build-rs
@@ -10,7 +18,7 @@ make build-rs
 
 Build with Node 24, npm, stable Rust and a C toolchain. The launcher uses Python 3.10+ and opens a loopback-only editor. An empty directory gets two editable examples. Your notes and attachments stay in the chosen folder. The search index and local settings for the server live under `$XDG_STATE_HOME/yhwh-cloud` (normally `~/.local/state/yhwh-cloud`). Use a trusted, single-user computer for this unauthenticated local mode. Use `--no-browser` to print the address or `--port` to change ports.
 
-For a multi-user server, run `./yhwh-cloud server ./data` and finish account setup locally before putting it behind HTTPS. Open **/home** to choose a directory. A regular login keeps an offline copy after initial sync. Wait for **Ready offline** in the bottom bar, then bookmark that directory and open it directly when offline. Edits sync back to regular files in the server directory. Shared computer sessions skip offline storage. A separate local folder is independent of hosted directories.
+For a multi-user server, run `./yhwh-cloud server ./data` and finish account setup locally before putting it behind HTTPS. Open **/.dashboard/** to choose a directory. A regular login keeps an offline copy after initial sync. Wait for **Ready offline** in the bottom bar, then bookmark that directory and open it directly when offline. Edits sync back to regular files in the server directory. Shared computer sessions skip offline storage. A separate local folder is independent of hosted directories.
 
 | Action | Shortcut |
 | --- | --- |
@@ -27,7 +35,7 @@ Use Cmd on macOS. The left ribbon opens the graph, daily journal, templates, tag
 
 ## Network login
 
-In YHWH Cloud for Android, enter the server domain and tap **Continue**. Use the same username and password as in the browser. Tap the server name to switch, or **Account** for your profile. Updates keep the last directory so offline startup still works.
+Open **Settings → Sync** in a local box and sign in with your domain and account. New connections suggest `yhwhs.cloud`. Older profiles keep their original hostname and credentials. You can still open the hosted editor and log in separately.
 
 In the web directory chooser open **Connect from Files**. In Nemo press **Ctrl+L** and paste the address starting with `davs://`. Other WebDAV clients use the HTTPS address, for example `https://notes.example.org/dav/`. Choose a generic WebDAV connection. A successful sign-in shows the account's folders. Open one and edit the Markdown files in place. Keep your own local directory or the browser's offline copy for disconnected work. A WebDAV mount needs a connection.
 
@@ -35,7 +43,7 @@ In the web directory chooser open **Connect from Files**. In Nemo press **Ctrl+L
 
 Set `primaryUrl` to the HTTPS origin in server.json. Run the server on a private interface behind a reverse proxy that preserves Host, sets X-Forwarded-Proto to https, and passes WebDAV methods and headers. Enable the route on the account server with `YHWH_WEBDAV=1 ./yhwh-cloud server DATA`. Reserve `/dav/` for this service. The loopback directory launcher stays independent.
 
-The file service uses the server's local account passwords, login throttling, membership and path permissions. It exposes plain single-prefix directories without nested mounts. Names follow the URL prefixes. Dot files, internal Git history and bundled library files stay out of the listing. Transfers are limited to 64 MiB per file. COPY needs a new name. Move within one directory tree, and copy via a local folder to transfer between roots. A move copies the destination first and only removes the matching source revision. Interrupted moves can leave both copies. Locks coordinate WebDAV clients during a server run. Web editor changes can still arrive while a file is open.
+The file service uses the server's local account passwords, login throttling, membership and path permissions. It exposes plain single-prefix directories without nested mounts. Names follow the URL prefixes. Dot files, internal Git history and bundled library files stay out of the listing. Transfers default to 64 MiB per file. Set `YHWH_DAV_MAX_MIB` from 1 to 1024 if your server has enough memory for each concurrent buffered upload. COPY needs a new name. Move within one directory tree, and copy via a local folder to transfer between roots. A move copies the destination first and only removes the matching source revision. Interrupted moves can leave both copies. Locks coordinate WebDAV clients during a server run. Web editor changes can still arrive while a file is open.
 
 After building, run `python3 scripts/test-webdav.py` to test a disposable account server. Pass a different server binary as the first argument if needed.
 

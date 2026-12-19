@@ -188,3 +188,22 @@ edit-docs: build-rs
 	@printf '{}\n' > $(EDIT_DOCS_ROOT)/users.json
 	@chmod 600 $(EDIT_DOCS_ROOT)/spaces.json $(EDIT_DOCS_ROOT)/users.json
 	SB_DISABLE_SERVICE_WORKER=1 ./target/release/silverbullet -p 3001 $(EDIT_DOCS_ROOT)
+
+.PHONY: boxes-ui desktop appimage install-sync
+boxes/node_modules/.package-lock.json: boxes/package-lock.json
+	npm ci --prefix boxes
+boxes-ui: boxes/node_modules/.package-lock.json
+	@test -d node_modules/esbuild || npm ci
+	cd boxes && node build.mjs
+desktop: boxes-ui
+	cd boxes && ./node_modules/.bin/electron .
+appimage: boxes-ui
+	cd boxes && ./node_modules/.bin/electron-builder --linux AppImage
+	cd boxes && node verify-package.mjs
+PREFIX ?= $(HOME)/.local
+install-sync:
+	install -d "$(DESTDIR)$(PREFIX)/lib/yhwh-cloud" "$(DESTDIR)$(PREFIX)/bin"
+	install -m644 boxes/package.json boxes/package-lock.json boxes/disk.mjs boxes/dav.mjs boxes/sync.mjs "$(DESTDIR)$(PREFIX)/lib/yhwh-cloud/"
+	install -m755 boxes/yhwh-cloud-sync "$(DESTDIR)$(PREFIX)/lib/yhwh-cloud/"
+	npm ci --omit=dev --ignore-scripts --prefix "$(DESTDIR)$(PREFIX)/lib/yhwh-cloud"
+	ln -sf ../lib/yhwh-cloud/yhwh-cloud-sync "$(DESTDIR)$(PREFIX)/bin/yhwh-cloud-sync"

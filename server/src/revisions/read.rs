@@ -387,12 +387,57 @@ pub fn file_at(
     };
     let rel = store.rel(space_path);
     if let Some(bytes) = git::show_blob(&repo, &rev, &rel)? {
-        return Ok(Some(bytes));
+        return local_media(&repo, &rel, bytes).map(Some);
     }
     match path_at_rev(&repo, &rev, &rel, store.space_prefix().as_deref())? {
-        Some(historical) => git::show_blob(&repo, &rev, &historical),
+        Some(historical) => git::show_blob(&repo, &rev, &historical)?
+            .map(|bytes| local_media(&repo, &historical, bytes))
+            .transpose(),
         None => Ok(None),
     }
+}
+
+/// The box-history helper stores media as ordinary Git LFS pointers.
+/// Return verified content from this box exclusively, never fetching an
+/// object from the network or smudging files via a caller-supplied filter.
+fn local_media(repo: &Path, rel: &str, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    const HEADER: &[u8] = b"version https://git-lfs.github.com/spec/v1\noid sha256:";
+    if bytes.len() > 256 || !bytes.starts_with(HEADER) || !repo.join(".git/yhwh-lfs-v1").is_file() {
+        return Ok(bytes);
+    }
+    let Some((oid, size)) = std::str::from_utf8(&bytes[HEADER.len()..])
+        .ok()
+        .and_then(|s| s.strip_suffix('\n'))
+        .and_then(|s| s.split_once("\nsize "))
+    else {
+        return Ok(bytes);
+    };
+    let Ok(size) = size.parse::<u64>() else {
+        return Ok(bytes);
+    };
+    if oid.len() != 64 || !oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(bytes);
+    }
+    let attr = git::run(repo, &["check-attr", "-z", "filter", "--", rel], &[])?;
+    if !attr.ends_with("\0filter\0lfs\0") {
+        return Ok(bytes);
+    }
+    let object = repo
+        .join(".git/lfs/objects")
+        .join(&oid[..2])
+        .join(&oid[2..4])
+        .join(oid);
+    let meta = object
+        .symlink_metadata()
+        .map_err(|_| "local Git LFS media is missing")?;
+    if !meta.is_file() || meta.len() != size {
+        return Err("invalid local Git LFS media size".into());
+    }
+    let data = std::fs::read(object).map_err(|_| "cannot read local Git LFS media")?;
+    if silverbullet_server_common::revision::sha256_hex(&data) != oid {
+        return Err("local Git LFS media failed verification".into());
+    }
+    Ok(data)
 }
 
 fn show_diff(repo: &Path, rev: &str, rel: &str) -> Result<Option<String>, String> {

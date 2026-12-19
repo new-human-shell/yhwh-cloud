@@ -84,9 +84,7 @@ export function SpaceEditor({
         [base, `${base}/git`].includes(url.pathname.replace(/\/+$/, ""))
       )
         return true;
-      return window.confirm(
-        "Discard your unsaved directory settings and leave?",
-      );
+      return window.confirm("Discard your unsaved box settings and leave?");
     });
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (leaving.current) return;
@@ -117,7 +115,7 @@ export function SpaceEditor({
         else
           setError(
             refresh
-              ? `Could not refresh directory settings: ${formatApiError(cause)}`
+              ? `Could not refresh box settings: ${formatApiError(cause)}`
               : formatApiError(cause),
           );
         setLoaded(true);
@@ -144,7 +142,7 @@ export function SpaceEditor({
   if (notFound)
     return (
       <div class="sb-management-main sb-management-status">
-        <h1>Directory not found</h1>
+        <h1>Box not found</h1>
         <a href={dashboardUrl("/")}>Return to /home</a>
       </div>
     );
@@ -187,13 +185,13 @@ export function SpaceEditor({
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open directory ↗
+          Open box ↗
         </a>
       </header>
       <div class="sb-settings-layout">
         <SectionNav
           horizontal
-          label="Directory settings"
+          label="Box settings"
           active={section}
           items={spaceSectionItems(extensions).map(({ id, label }) => ({
             id,

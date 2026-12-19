@@ -26,6 +26,13 @@ const tools: Tool[] = [
   ["refresh-cw", "Sync now", "Sync: Space"],
   ["clock", "Note history", "Revision: Page History"],
 ];
+const mobileCommands = new Set([
+  "Page: New",
+  "Space: Search",
+  "Navigate: Page Picker",
+  "Configuration: Open",
+]);
+
 const formats: Tool[] = [
   ["heading", "Heading", "Text: Heading 2"],
   ["bold", "Bold", "Text: Bold"],
@@ -54,6 +61,7 @@ function ToolButton({ client, tool }: Props & { tool: Tool }) {
       type="button"
       title={hint ? label + " · " + hint : label}
       aria-label={label}
+      data-compact={mobileCommands.has(command) || undefined}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() =>
         void client
@@ -67,6 +75,20 @@ function ToolButton({ client, tool }: Props & { tool: Tool }) {
 }
 
 export function Ribbon({ client }: Props) {
+  const more = async () => {
+    const actions = tools
+      .filter(([, , command]) => {
+        const entry = client.ui.viewState.commands.get(command);
+        return (
+          entry &&
+          !mobileCommands.has(command) &&
+          (entry.requireMode !== "rw" || !client.isReadOnlyMode())
+        );
+      })
+      .map(([, name, command], orderId) => ({ name, command, orderId }));
+    const selected = await client.ui.filterBox("Box tools", actions);
+    if (selected?.command) await client.runCommandByName(selected.command);
+  };
   const home = async () => {
     await saveCurrentEditor(client);
     location.assign(await dashboardUrl());
@@ -77,8 +99,8 @@ export function Ribbon({ client }: Props) {
         <button
           class="yc-home"
           type="button"
-          title="/home"
-          aria-label="Directories"
+          title="Switch box · /home"
+          aria-label="Switch box"
           onClick={() => void home().catch((e) => client.reportError(e))}
         >
           <img src=".client/favicon.svg" alt="LD" />
@@ -109,6 +131,15 @@ export function Ribbon({ client }: Props) {
       {tools.map((tool) => (
         <ToolButton key={tool[2]} client={client} tool={tool} />
       ))}
+      <button
+        type="button"
+        class="yc-more"
+        aria-label="More tools"
+        title="More tools"
+        onClick={() => void more().catch((e) => client.reportError(e))}
+      >
+        <Icon name="ellipsis" size={20} />
+      </button>
       <div class="yc-grow" />
     </nav>
   );
@@ -243,27 +274,105 @@ export function NoteTabs({ client, path }: Props & { path?: Path }) {
 
 // Rendering and indexing can finish before the worker has copied the files.
 // Wait for this directory's first complete sync, including on a slow network.
-function OfflineStatus({ client }: Props) {
+export function OfflineStatus({ client }: Props) {
   const [ready, setReady] = useState(client.fullSyncCompleted);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const { disableServiceWorker, ephemeralStorage } = client.bootConfig;
+  const {
+    unsavedChanges,
+    isOnline,
+    commands,
+    progressType,
+    progressPercentage,
+  } = client.ui.viewState;
   useEffect(() => {
     if (disableServiceWorker || ephemeralStorage) return;
-    const done = () => setReady(true);
-    const event = "service-worker:space-sync-complete";
-    client.eventHook.addLocalListener(event, done);
-    if (client.fullSyncCompleted) done();
-    return () => client.eventHook.removeLocalListener(event, done);
+    // A full scan can finish normally after resolving a write into a
+    // conflict copy. Keep its warning until a subsequent clean scan.
+    let issueThisScan = false;
+    const issue = (message: string) => {
+      issueThisScan = true;
+      setError(message);
+    };
+    const events = {
+      "space-sync-complete": () => {
+        setReady(true);
+        if (!issueThisScan) setError("");
+        issueThisScan = false;
+      },
+      "sync-busy": ({ busy }: { busy: boolean }) => {
+        if (busy) issueThisScan = false;
+        setBusy(busy);
+      },
+      "sync-error": ({ message }: { message: string }) =>
+        setError(message || "Sync interrupted"),
+      "write-refused": () => issue("Write refused"),
+      "sync-conflict": () => issue("Check conflicting copies"),
+    };
+    const hooks = Object.entries(events);
+    for (const [event, handler] of hooks) {
+      client.eventHook.addLocalListener("service-worker:" + event, handler);
+    }
+    if (client.fullSyncCompleted) setReady(true);
+    return () => {
+      for (const [event, handler] of hooks) {
+        client.eventHook.removeLocalListener(
+          "service-worker:" + event,
+          handler,
+        );
+      }
+    };
   }, [client, disableServiceWorker, ephemeralStorage]);
 
-  let label = "Preparing offline copy…";
-  if (ephemeralStorage) label = "Shared session";
-  else if (disableServiceWorker) label = "Offline storage unavailable";
-  else if (!client.ui.viewState.isOnline) label = "Offline";
-  else if (ready) label = "Ready offline";
+  const syncing = !ready || busy || unsavedChanges;
+  let label = "Ready offline";
+  let icon = "check";
+  if (ephemeralStorage || disableServiceWorker) {
+    label = ephemeralStorage ? "Shared session" : "Offline storage unavailable";
+    icon = "cloud";
+  } else if (!isOnline) {
+    label = "Offline";
+    icon = "cloud-off";
+  } else if (error && !busy) {
+    label = "Check sync";
+    icon = "triangle-alert";
+  } else if (syncing) {
+    label = !ready
+      ? "Preparing offline copy…"
+      : unsavedChanges
+        ? "Saving…"
+        : "Syncing…";
+    if (progressType === "sync" && progressPercentage !== undefined) {
+      label = "Syncing " + progressPercentage + "%";
+    }
+    icon = "refresh-cw";
+  }
+  const command = "Sync: Space";
+  const canSync =
+    !disableServiceWorker && !ephemeralStorage && commands.has(command);
+  const title = (error || label) + (canSync ? " · Sync now" : "");
   return (
-    <span class="yc-offline" role="status">
-      {label}
-    </span>
+    <>
+      <span class="yc-offline" role="status">
+        {label}
+      </span>
+      <button
+        type="button"
+        class="yc-sync"
+        title={title}
+        aria-label={title}
+        data-icon={icon}
+        disabled={!canSync}
+        onClick={() =>
+          void client
+            .runCommandByName(command)
+            .catch((e) => client.reportError(e, "Sync"))
+        }
+      >
+        <Icon name={icon} size={16} />
+      </button>
+    </>
   );
 }
 
@@ -280,7 +389,10 @@ export function Status({ client }: Props) {
   }, [current?.path, isLoading, unsavedChanges, client]);
   return (
     <footer class="yc-status">
-      <strong>YHWH Cloud</strong>
+      <strong>
+        <Icon name="box" size={14} />{" "}
+        {client.bootConfig.spaceName || "YHWH Cloud"}
+      </strong>
       <span>{current?.path}</span>
       <div class="yc-grow" />
       {current?.path.endsWith(".md") && (
@@ -288,7 +400,6 @@ export function Status({ client }: Props) {
           {words} {words === 1 ? "word" : "words"}
         </span>
       )}
-      <OfflineStatus client={client} />
       {isOnline && (
         <span>
           {isLoading
@@ -301,6 +412,7 @@ export function Status({ client }: Props) {
                 : "Markdown"}
         </span>
       )}
+      <OfflineStatus client={client} />
     </footer>
   );
 }

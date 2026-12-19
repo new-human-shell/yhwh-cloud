@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use dav_server::davpath::DavPath;
 use dav_server::fs::{
     DavDirEntry, DavFile, DavFileSystem, DavMetaData, FsError, FsFuture, FsResult, FsStream,
@@ -13,12 +13,21 @@ use dav_server::fs::{
 use super::target::{visible, Mount};
 use super::{file, Account, Meta, MultiManager, Target, PREFIX};
 use crate::multi::config::Binding;
+use tokio::sync::OnceCell;
 
 #[derive(Clone)]
-pub(super) struct Directories(Arc<BTreeMap<String, Arc<Mount>>>);
+pub(super) struct Directories {
+    mounts: Arc<BTreeMap<String, Arc<Mount>>>,
+    prepared: Arc<OnceCell<(String, Vec<Entry>)>>,
+}
 
 impl Directories {
-    pub fn new(manager: &MultiManager, username: &str) -> Self {
+    pub fn new(
+        manager: &MultiManager,
+        username: &str,
+        need_tags: bool,
+        if_match: Option<HeaderValue>,
+    ) -> Self {
         let mut mounts = BTreeMap::new();
         for (space, instance, _) in manager.grantable(username, false) {
             let Binding::Prefix { prefix } = space.binding else {
@@ -37,10 +46,18 @@ impl Directories {
             }
             mounts.insert(
                 key.to_owned(),
-                Arc::new(Mount::new(instance, Account(username.to_owned()))),
+                Arc::new(Mount::new(
+                    instance,
+                    Account(username.to_owned()),
+                    need_tags,
+                    if_match.clone(),
+                )),
             );
         }
-        Self(Arc::new(mounts))
+        Self {
+            mounts: Arc::new(mounts),
+            prepared: Default::default(),
+        }
     }
 
     fn target(&self, path: &DavPath) -> FsResult<Target> {
@@ -51,11 +68,34 @@ impl Directories {
             return Err(FsError::Forbidden);
         }
         let (key, path) = name.split_once('/').unwrap_or((name, ""));
-        let mount = self.0.get(key).ok_or(FsError::NotFound)?.clone();
+        let mount = self.mounts.get(key).ok_or(FsError::NotFound)?.clone();
         Ok(Target {
             mount,
             path: path.to_owned(),
         })
+    }
+
+    // dav-server suppresses read_dir errors once the 207 response starts.
+    // Never let a transient digest failure look like an empty remote folder.
+    pub async fn prepare_listing(&self, path: &DavPath) -> Result<(), StatusCode> {
+        if path.as_bytes() == b"/" {
+            return Ok(());
+        }
+        let target = self.target(path).map_err(|_| StatusCode::NOT_FOUND)?;
+        let stat = target.stat().await.map_err(|e| match e {
+            FsError::NotFound => StatusCode::NOT_FOUND,
+            _ => StatusCode::SERVICE_UNAVAILABLE,
+        })?;
+        if stat.is_dir() {
+            let entries = children(&target)
+                .await
+                .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+            let _ = self.prepared.set((
+                path.as_url_string().trim_end_matches('/').to_owned(),
+                entries,
+            ));
+        }
+        Ok(())
     }
 
     pub fn writable(&self, path: &DavPath) -> bool {
@@ -98,7 +138,25 @@ impl Directories {
     }
 }
 
+#[derive(Clone)]
 struct Entry(String, Meta);
+
+async fn children(dir: &Target) -> FsResult<Vec<Entry>> {
+    let mut selected = Vec::new();
+    for (name, meta) in dir.mount.entries().await? {
+        let parent = name.rsplit_once('/').map_or("", |(p, _)| p);
+        if parent == dir.path {
+            selected.push((name.clone(), meta.clone()));
+        }
+    }
+    Ok(dir
+        .mount
+        .tagged(selected)
+        .await?
+        .into_iter()
+        .map(|(name, meta)| Entry(name.rsplit('/').next().unwrap().to_owned(), meta))
+        .collect())
+}
 
 impl DavDirEntry for Entry {
     fn name(&self) -> Vec<u8> {
@@ -133,7 +191,7 @@ impl DavFileSystem for Directories {
         Box::pin(async move {
             let mut entries = Vec::new();
             if path.as_bytes() == b"/" {
-                for key in self.0.keys() {
+                for key in self.mounts.keys() {
                     entries.push(Entry(key.clone(), Meta::folder()));
                 }
             } else {
@@ -141,12 +199,12 @@ impl DavFileSystem for Directories {
                 if !dir.stat().await?.is_dir() {
                     return Err(FsError::NotFound);
                 }
-                for (name, meta) in dir.mount.entries().await? {
-                    let (parent, leaf) = name.rsplit_once('/').unwrap_or(("", name));
-                    if parent == dir.path {
-                        entries.push(Entry(leaf.to_owned(), meta.clone()));
+                entries = match self.prepared.get() {
+                    Some((key, values)) if key == path.as_url_string().trim_end_matches('/') => {
+                        values.clone()
                     }
-                }
+                    _ => children(&dir).await?,
+                };
             }
             let stream = tokio_stream::iter(
                 entries

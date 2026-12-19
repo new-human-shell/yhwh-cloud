@@ -186,6 +186,7 @@ pub enum InstanceStatus {
 /// A materialized space: its config plus a ready-to-mount router (or `None`
 /// when the build errored).
 pub struct SpaceInstance {
+    pub(crate) dav_tags: super::dav::Tags,
     pub id: String,
     pub config: SpaceConfig,
     pub prefix: String,
@@ -323,6 +324,7 @@ pub fn build_instance(id: &str, config: &SpaceConfig, deps: &InstanceDeps) -> Sp
                 config: config.clone(),
                 prefix,
                 space_prefixes: state.space_prefixes.clone(),
+                dav_tags: super::dav::Tags::new(&state.space_folder_path),
                 status: InstanceStatus::Running,
                 access_policy,
                 runtime_authorizer: state.authorizer.clone(),
@@ -345,6 +347,7 @@ pub fn build_instance(id: &str, config: &SpaceConfig, deps: &InstanceDeps) -> Sp
                 id: id.to_string(),
                 config: config.clone(),
                 prefix,
+                dav_tags: Default::default(),
                 status: InstanceStatus::Errored(reason),
                 space_prefixes: Default::default(),
                 router: None,
@@ -429,11 +432,16 @@ fn try_build_parts(
         DiskSpacePrimitives::new(&folder_str, &config.space_ignore)
     }
     .map_err(|e| format!("failed to open space folder {folder_str}: {e}"))?;
+    let folder_is_server_root =
+        root.is_some_and(|root| folder.canonicalize().ok() == root.canonicalize().ok());
+    let include_extensionless = !only_read
+        && !folder_is_server_root
+        && config.access() == SpaceAccess::None
+        && std::env::var("YHWH_WEBDAV").as_deref() == Ok("1");
+    let disk = disk.with_extensionless_files(include_extensionless);
     let search_ignore = disk.gitignore_matcher();
     let listing = Arc::new(crate::ListingCachedSpace::new(disk));
     let mut disk: Box<dyn SpacePrimitives> = Box::new(listing.clone());
-    let folder_is_server_root =
-        root.is_some_and(|root| folder.canonicalize().ok() == root.canonicalize().ok());
     // A space rooted at the data root itself: the server's own files and
     // directories stay out of its sight, its watcher's and its index's.
     let data_root_space = folder_is_server_root;
@@ -602,6 +610,8 @@ fn try_build_parts(
     };
     let start_watcher = if only_read {
         crate::start_watcher_for_reading
+    } else if include_extensionless {
+        crate::watcher::start_box_watcher
     } else {
         crate::start_watcher
     };

@@ -46,7 +46,7 @@ export function SpaceSearchSection({
     default: onByDefault,
     loading: model ? onByDefault : NO_MODEL,
     heading: "Search indexes",
-    unavailable: "Search isn't available for this directory.",
+    unavailable: "Search isn't available for this box.",
   };
   if (!spaceId) {
     // A new space has no search info to load: the server's model alone

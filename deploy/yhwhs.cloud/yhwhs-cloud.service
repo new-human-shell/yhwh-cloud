@@ -1,0 +1,25 @@
+[Unit]
+Description=YHWH Cloud for yhwhs.cloud
+After=network.target
+
+[Service]
+User=yhwhs-cloud
+Group=yhwhs-cloud
+WorkingDirectory=/var/lib/yhwhs-cloud
+Environment=YHWH_WEBDAV=1
+Environment=SB_UPDATE_CHECK=0
+Environment=SB_SHELL_BACKEND=disabled
+ExecStartPre=/usr/bin/test -s /var/lib/yhwhs-cloud/data/users.json
+ExecStartPre=/usr/bin/test -s /var/lib/yhwhs-cloud/data/spaces.json
+ExecStart=/usr/local/lib/yhwhs-cloud/silverbullet /var/lib/yhwhs-cloud/data -L 127.0.0.1 -p 4646
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/yhwhs-cloud
+
+[Install]
+WantedBy=multi-user.target

@@ -20,6 +20,7 @@ import {
   type ConfiguredActionButton,
   visibleActionButtons,
 } from "./action_buttons.ts";
+import { noteClasses, watchBoxAppearance } from "./box_appearance.ts";
 import type { DeviceCode } from "./auth/device_flow.ts";
 import { CaptureController } from "./capture/CaptureController.tsx";
 import type { Client } from "./client.ts";
@@ -80,7 +81,9 @@ export class MainUI {
       (ev) => {
         if (
           ev.target instanceof Element &&
-          ev.target.closest(".sb-anchored-menu")
+          // The hotkey recorder installs its own capture listener after
+          // this one. Let it see Ctrl/Cmd-O without opening the picker.
+          ev.target.closest(".sb-anchored-menu, .sb-wb-cfg-recording")
         )
           return;
         const cmd = isMacLike ? ev.metaKey : ev.ctrlKey;
@@ -432,6 +435,8 @@ export class MainUI {
       void loadProfile().then(setProfile);
     }, []);
 
+    useEffect(() => watchBoxAppearance(client), [client]);
+
     const [menuTrigger, setMenuTrigger] = useState<HTMLElement | undefined>(
       undefined,
     );
@@ -777,7 +782,18 @@ export class MainUI {
           {viewState.panels.lhs.mode !== undefined && (
             <Panel config={viewState.panels.lhs} editor={client} slot="lhs" />
           )}
-          <div class="yc-document">
+          <div
+            class={[
+              "yc-document",
+              viewState.uiOptions.forcedROMode || client.isReadOnlyMode()
+                ? "markdown-preview-view markdown-rendered"
+                : "markdown-source-view mod-cm6",
+              noteClasses(
+                client.currentPageMeta()?.cssclasses ??
+                  client.currentPageMeta()?.cssclass,
+              ),
+            ].join(" ")}
+          >
             <FormatBar client={client} />
             <div id="sb-editor" />
           </div>

@@ -1,0 +1,69 @@
+@use "sass:list";
+
+@font-face {
+  font-family: "Noto Sans Phoenician";
+  src: local("Noto Sans Phoenician"), url("Phoenician.ttf") format("truetype");
+  font-display: swap;
+  unicode-range: U+10900-1091F;
+}
+@font-face {
+  font-family: "ProtoSina";
+  src: local("Protosinaitic 1");
+  font-display: swap;
+}
+
+// The same note styles as the desktop and Android defaults under
+// boxes/snippets, applied to SilverBullet's own CodeMirror decorations.
+// Restrict heading and tag styles to the note. Dialogs retain their theme.
+html[data-sb-theme="Library/Std/Themes/Everforest Dark"]:not([data-yh-snippets="false"]) .yc-document {
+  --red: #e06666;
+  --blue: #6d9eeb;
+  --yellow: #ffe599;
+  --green: #93c47d;
+  --white: #eeeeee;
+  --grey: #adadad;
+  --text-normal: var(--root-color);
+  --pre-code: var(--panel-background-color);
+  --code-block: var(--root-color);
+  --font-text: "Noto Serif", "Noto Serif Hebrew", "Noto Sans Phoenician", "Noto Sans Old Italic", "Noto Sans Old Persian", "Noto Sans Ugaritic", "Noto Sans Imperial Aramaic", "Noto Sans Cuneiform", "Noto Sans Egyptian Hieroglyphs", serif;
+  --font-monospace: "Roboto Mono", "Noto Sans Mono", "Noto Sans Hebrew", "Noto Sans Phoenician", "Noto Sans Cuneiform", "Noto Sans Egyptian Hieroglyphs", monospace;
+  #sb-editor {
+    .cm-content {
+      font-family: var(--editor-font), "Noto Sans", "Noto Sans Hebrew", "Noto Sans Phoenician", "Noto Sans Old Italic", "Noto Sans Old Persian", "Noto Sans Ugaritic", "Noto Sans Imperial Aramaic", "Noto Sans Cuneiform", "Noto Sans Egyptian Hieroglyphs", sans-serif;
+    }
+    $levels: "red", "blue", "yellow", "green", "white", "grey";
+    @for $i from 1 through 6 {
+      $color: list.nth($levels, $i);
+      :is(.sb-line-h#{$i}, h#{$i}, .#{$color}) {
+        color: var(--#{$color});
+        font-weight: normal;
+        text-transform: none;
+        .sb-code, code { color: inherit; }
+      }
+    }
+    .cm-line:not(.sb-line-fenced-code) .sb-code {
+      color: inherit;
+      background: var(--pre-code);
+    }
+    .sb-line-fenced-code { color: var(--code-block); background-color: var(--pre-code); }
+    .phn, :lang(phn) {
+      font-family: "Noto Sans Phoenician", var(--font-text);
+      unicode-bidi: isolate;
+      white-space: pre-wrap;
+    }
+    .phn { direction: rtl; text-align: right; }
+    .test-proto { font-family: "ProtoSina", "Noto Sans Phoenician", sans-serif; font-feature-settings: "liga" 0; }
+    @each $percent in 50, 75, 100 {
+      img.w#{$percent} { display: block; width: $percent * 1%; height: auto; }
+    }
+  }
+
+  &.font-serif #sb-editor .cm-content { font-family: var(--font-text); }
+  &.font-mono #sb-editor .cm-content { font-family: var(--font-monospace); }
+  &.large-text #sb-editor .cm-editor { font-size: calc(var(--editor-font-size) * 1.15); }
+  &.markdown-preview-view {
+    &.large-text #sb-editor .cm-editor { font-size: calc(var(--editor-font-size) * 1.30); }
+    #sb-editor :is(.sb-hashtag, .sb-frontmatter-preview, .tag, .metadata-container) { display: none; }
+    #sb-editor pre { padding: 0; }
+  }
+}

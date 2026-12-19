@@ -1,0 +1,29 @@
+#!/bin/sh
+# Verify a genuine upgrade before replacing the public APK on the download Worker.
+set -eu
+tools=$1
+live=$2
+candidate=$3
+
+signers() {
+    certs=$("$tools/apksigner" verify --print-certs "$1") || return 1
+    printf '%s\n' "$certs" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p'
+}
+
+version() {
+    info=$("$tools/aapt" dump badging "$1") || return 1
+    printf '%s\n' "$info" | sed -n "s/^package: name='com[.]thedynamiclinker[.]yhwh[.]cloud' versionCode='\([0-9]*\)'.*/\1/p"
+}
+
+previous=$(signers "$live")
+next=$(signers "$candidate")
+if [ -z "$previous" ] || [ "$next" != "$previous" ]; then
+    echo 'Refusing to replace YHWH Cloud. The APK needs the original Android signing key.' >&2
+    exit 1
+fi
+old=$(version "$live")
+new=$(version "$candidate")
+if [ -z "$old" ] || [ -z "$new" ] || [ "$new" -le "$old" ]; then
+    echo 'Refusing to replace YHWH Cloud. Check the app ID and increase versionCode.' >&2
+    exit 1
+fi

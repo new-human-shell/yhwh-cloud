@@ -1,17 +1,23 @@
 SDK ?= $(if $(ANDROID_HOME),$(ANDROID_HOME),$(ANDROID_SDK_ROOT))
-SIGNER := $(SDK)/build-tools/36.0.0/apksigner
+TOOLS := $(SDK)/build-tools/36.0.0
+SIGNER := $(TOOLS)/apksigner
+GRADLE ?= ./gradlew
 KEYS ?= $(HOME)/.local/share/yhwh-cloud
 APK := build/yhwh-cloud.apk
 UNSIGNED := build/outputs/apk/release/yhwh-cloud-release-unsigned.apk
 PUBLISHER ?= ../../../thedynamiclinker/the-third-mountain/bin/publish-apk
 URL := https://thedynamiclinker.com/yhwh/android/yhwh-cloud.apk
 
-.PHONY: build check db key release publish
-build:
-	./gradlew assembleDebug
+.PHONY: build check boxes db key release publish
+build: boxes
+	$(GRADLE) assembleDebug
 
-check:
-	./gradlew testReleaseUnitTest lintRelease
+check: boxes
+	$(GRADLE) testReleaseUnitTest lintRelease
+
+boxes:
+	$(MAKE) -C .. boxes-ui
+	test -s ../boxes/dist/index.html
 
 db:
 	@cat README.md
@@ -25,12 +31,14 @@ key:
 	    -storepass:file "$(KEYS)/password" -alias yhwh-cloud -keyalg RSA -keysize 3072 \
 	    -validity 12000 -dname 'CN=YHWH Cloud, O=New Human Shell'
 
-release:
+release: boxes
 	@test -s "$(KEYS)/release.p12" || { echo 'Supply KEYS or run make key for a new distribution.' >&2; exit 1; }
-	./gradlew assembleRelease
+	$(GRADLE) assembleRelease
 	"$(SIGNER)" sign --ks "$(KEYS)/release.p12" --ks-pass "file:$(KEYS)/password" --out "$(APK)" "$(UNSIGNED)"
 	"$(SIGNER)" verify --verbose "$(APK)"
 
 publish: release
+	curl -fsS --retry 3 "$(URL)" -o build/published.apk
+	sh ./verify-update "$(TOOLS)" build/published.apk "$(APK)"
 	"$(PUBLISHER)" --name yhwh-apk-cloud -- "$(APK)" "$(URL)"
 	curl -fsS --retry 4 --retry-all-errors "$(URL)" | cmp "$(APK)" -

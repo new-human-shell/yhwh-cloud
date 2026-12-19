@@ -32,6 +32,7 @@ const spaceSurfaces = [
   "/.revisions",
   "/.accounts",
   "/.tooling",
+  "/.yhwh",
 ];
 const locallyServed = ["/.client", "/.fs", "/.tooling"];
 
@@ -320,6 +321,15 @@ export class ProxyRouter extends EventEmitter<ProxyRouterEvents> {
     const url = new URL(event.request.url);
 
     const pathname = url.pathname.substring(this.basePathName.length); //url.pathname with any URL prefix removed
+
+    // An explicit inspection of a note must reach the account server even
+    // while editing offline. Never substitute cached content or accept writes.
+    if (
+      event.request.method === "GET" &&
+      pathname.startsWith(fsEndpoint + "/") &&
+      event.request.headers.get("X-YHWH-Server") === "1"
+    )
+      return;
 
     // The server templates the shell per request (title, head HTML, rendered
     // index page), so "/" takes the network-first navigation path below like

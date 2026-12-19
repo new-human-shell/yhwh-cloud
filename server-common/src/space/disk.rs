@@ -52,9 +52,9 @@ fn build_gitignore(root: &Path, patterns: &str) -> Option<ignore::gitignore::Git
 }
 
 /// The "is this a listed space file" rule shared by `fetch_file_list` and
-/// `get_file_meta_if_listable`: not a directory, and has a file extension.
-fn is_listable_file(is_dir: bool, relative: &str) -> bool {
-    !is_dir && Path::new(relative).extension().is_some()
+/// `get_file_meta_if_listable`: not a directory, and normally has a file extension.
+fn is_listable_file(is_dir: bool, relative: &str, include_extensionless: bool) -> bool {
+    !is_dir && (include_extensionless || Path::new(relative).extension().is_some())
 }
 
 /// Disambiguates concurrent writers within one process: `DiskSpacePrimitives`
@@ -71,6 +71,7 @@ pub struct DiskSpacePrimitives {
     /// Probed once at construction. When false, every case rule below is
     /// skipped and the backend behaves exactly as it always has.
     case_insensitive: bool,
+    include_extensionless: bool,
 }
 
 impl DiskSpacePrimitives {
@@ -110,6 +111,7 @@ impl DiskSpacePrimitives {
 
         Ok(Self {
             case_insensitive: detect_case_insensitive(&root),
+            include_extensionless: false,
             root_path: root,
             gitignore_patterns: gitignore.to_string(),
         })
@@ -136,6 +138,13 @@ impl DiskSpacePrimitives {
         }
 
         Ok(self.root_path.join(clean))
+    }
+
+    /// A DAV box can also contain Makefile, LICENSE, or other extensionless
+    /// files. Keep the traditional listing default for other spaces.
+    pub fn with_extensionless_files(mut self, include: bool) -> Self {
+        self.include_extensionless = include;
+        self
     }
 
     pub fn is_case_insensitive(&self) -> bool {
@@ -218,7 +227,7 @@ impl DiskSpacePrimitives {
                 SpaceError::Io(e)
             }
         })?;
-        if !is_listable_file(metadata.is_dir(), path) {
+        if !is_listable_file(metadata.is_dir(), path, self.include_extensionless) {
             return Ok(None);
         }
         if self.is_stale_casing(path)? {
@@ -312,7 +321,7 @@ impl DiskSpacePrimitives {
 
             let relative = self.path_to_filename(path);
 
-            if !is_listable_file(is_dir, &relative) {
+            if !is_listable_file(is_dir, &relative, self.include_extensionless) {
                 continue;
             }
 

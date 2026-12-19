@@ -826,3 +826,15 @@ test("DELETE of a synced file queues it for an immediate sync", async () => {
   expect(deleted).toEqual(["Note.md"]);
   expect(requestFileSync).toHaveBeenCalledWith("Note.md", { type: "local" });
 });
+
+test("View server copy goes through the browser network, even with a local note available", () => {
+  const router = routerWithFile("text/markdown");
+  const respondWith = vi.fn();
+  router.onFetch({
+    request: new Request("http://localhost/.fs/note.md", {
+      headers: { "X-YHWH-Server": "1", "X-Sync-Mode": "true" },
+    }),
+    respondWith,
+  });
+  expect(respondWith).not.toHaveBeenCalled();
+});

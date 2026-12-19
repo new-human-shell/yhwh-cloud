@@ -344,6 +344,18 @@ pub fn start_watcher(
     })
 }
 
+/// Mirror the private box's listing rules for external saves.
+pub(crate) fn start_box_watcher(
+    root: &Path,
+    gitignore: &str,
+    mode: WatchMode,
+    fs_guard: Arc<FsGuard>,
+) -> Option<broadcast::Sender<FsEvent>> {
+    start(root, gitignore, mode, fs_guard, |root, ignore| {
+        Ok(DiskSpacePrimitives::new(root, ignore)?.with_extensionless_files(true))
+    })
+}
+
 /// [`start_watcher`] for a space that is only read: its validator detects case
 /// sensitivity without writing into the folder.
 pub fn start_watcher_for_reading(

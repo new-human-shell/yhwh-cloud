@@ -253,7 +253,7 @@ test("the semantic search box waits, disabled, for the space's search info", () 
   );
 });
 
-test("Remove directory offers to delete files, unchecked by default", () => {
+test("Remove box offers to delete files, unchecked by default", () => {
   (globalThis as any).location = location;
   const html = render(
     h(SpaceForm, {
@@ -276,7 +276,7 @@ test("Remove directory offers to delete files, unchecked by default", () => {
       onUnauthorized: () => {},
     }),
   );
-  const zone = html.slice(html.indexOf("<h3>Remove directory</h3>"));
+  const zone = html.slice(html.indexOf("<h3>Remove box</h3>"));
   expect(zone).toContain("Also delete all my files");
   expect(zone).toContain("cannot be undone");
   expect(zone).toMatch(/<input type="checkbox"[^>]*>/);

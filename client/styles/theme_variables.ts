@@ -27,6 +27,11 @@ export const LOCAL_VARIABLES: ReadonlySet<string> = new Set([
   "--editor-base-font",
   "--blockquote-*",
   "--admonition-*",
+  // Imported box snippets define these inside .yc-document only.
+  "--code-block",
+  "--font-monospace",
+  "--font-text",
+  "--pre-code",
   "--heat-*",
   "--gv-*",
 ]);

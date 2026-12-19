@@ -40,7 +40,15 @@ export function useFontPreview(
         {},
       );
       installFonts(
-        fontSelectionFor({ editor, code, editorSize, available }, theme?.fonts),
+        fontSelectionFor(
+          {
+            editor,
+            code,
+            editorSize: editorSize ?? client.boxEditorSize,
+            available,
+          },
+          theme?.fonts,
+        ),
       );
     };
     install();
@@ -75,7 +83,9 @@ export function EditorSizeInput(props: {
       aria-label={props.label}
       disabled={props.disabled}
       type="number"
-      placeholder={String(theme?.fonts?.editorSize ?? 18)}
+      placeholder={String(
+        props.client.boxEditorSize ?? theme?.fonts?.editorSize ?? 18,
+      )}
       value={props.value == null ? "" : String(props.value)}
       onInput={(e) => {
         const v = e.currentTarget.value;

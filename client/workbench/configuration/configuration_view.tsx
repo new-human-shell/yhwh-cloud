@@ -13,10 +13,11 @@ import type { TabProps } from "../tab.ts";
 import type { Section } from "./configuration_model.ts";
 import { KeyBindingsSection } from "./key_bindings_section.tsx";
 import { OptionsSection, visibleCategories } from "./options_section.tsx";
+import { CloudSection } from "./cloud_section.tsx";
 import { SettingsNav } from "./settings_nav.tsx";
 
 const READ_ONLY_NOTE =
-  "This directory is read-only. You can inspect settings and hotkeys here.";
+  "This box is read-only. You can inspect settings and hotkeys here.";
 
 const PLACEHOLDERS: Record<Section, string> = {
   configuration: "Filter options",
@@ -42,6 +43,7 @@ export function ConfigurationView({
     keyBindings: "",
   });
   const [category, setCategory] = useState<string>();
+  const [detail, setDetail] = useState(model.section === "keyBindings");
   const filterInput = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -66,21 +68,47 @@ export function ConfigurationView({
     !model.saving &&
     !!(model.managedBlockError || model.saveError);
 
-  const selected =
-    category && index.categoryMap[category] ? category : undefined;
+  const pages = Array.from(
+    new Set([
+      "Box",
+      ...index.sortedCategoryNames.filter((name) => name !== "Sync"),
+      "Sync",
+      "Publish",
+    ]),
+  );
+  const selected = category && pages.includes(category) ? category : undefined;
+  const phone = narrow && !!onClose;
+  const home = phone && !detail && !phrase.trim();
+  const query = phrase.trim().toLowerCase();
+  const cloud =
+    section === "configuration" &&
+    !query &&
+    (selected === "Box" || selected === "Publish" || selected === "Sync")
+      ? selected
+      : undefined;
+  const cloudSearch =
+    query && section === "configuration"
+      ? [
+          ["Box", "box switch genesis exodus samuel git history"],
+          ["Sync", "sync server copy webdav offline"],
+          ["Publish", "publish share note link"],
+        ].filter(([, words]) => words.includes(query))
+      : [];
   const choose = (section: Section, name?: string) => {
     model.showSection(section);
     setCategory(name);
+    setDetail(true);
     setPhrases((p) => ({ ...p, [section]: "" }));
     if (body.current) body.current.scrollTop = 0;
   };
 
   const navigation = (
     <SettingsNav
-      categories={index.sortedCategoryNames}
+      categories={pages}
       category={phrase.trim() ? undefined : selected}
       hotkeys={section === "keyBindings"}
-      narrow={narrow}
+      narrow={narrow && !phone}
+      phone={phone}
       select={(name) => choose("configuration", name)}
       showHotkeys={() => choose("keyBindings")}
       run={(command) => {
@@ -92,7 +120,6 @@ export function ConfigurationView({
   const groups = visibleCategories(model, phrase, selected);
   const fields = groups.flatMap((group) => group.fields);
   const modifiedCount = fields.filter((f) => model.isModified(f.path)).length;
-  const query = phrase.trim().toLowerCase();
   const commandNames =
     section === "keyBindings"
       ? Object.values(source?.commands ?? {})
@@ -111,7 +138,20 @@ export function ConfigurationView({
         {!narrow && navigation}
         <div className="sb-wb-cfg-main">
           <div className="yh-settings-bar">
-            {narrow && navigation}
+            {phone && !home && (
+              <button
+                type="button"
+                class="yh-settings-close yh-settings-back"
+                aria-label="Back to settings"
+                onClick={() => {
+                  choose("configuration");
+                  setDetail(false);
+                }}
+              >
+                <Icon name="chevron-left" size={22} />
+              </button>
+            )}
+            {narrow && !phone && navigation}
             <label className="yh-settings-filter">
               <Icon name="search" size={16} />
               <input
@@ -171,18 +211,46 @@ export function ConfigurationView({
               <Button onClick={() => model.discard()}>Discard</Button>
             </div>
           )}
-          <div className="sb-workbench-body" ref={body}>
+          {home && navigation}
+          <div className="sb-workbench-body" ref={body} hidden={home}>
             {!model.ready ? (
               model.loadError ? null : (
                 <BlockNote>Loading…</BlockNote>
               )
             ) : section === "configuration" ? (
-              <OptionsSection
-                categories={groups}
-                client={client}
-                model={model}
-                showing={showing}
-              />
+              <>
+                {cloud && (
+                  <CloudSection
+                    client={client}
+                    page={cloud}
+                    onClose={onClose}
+                  />
+                )}
+                {cloudSearch.length > 0 && (
+                  <div class="yh-cloud-section">
+                    <div class="yh-actions">
+                      {cloudSearch.map(([page]) => (
+                        <Button
+                          key={page}
+                          onClick={() => choose("configuration", page)}
+                        >
+                          {page}
+                          <Icon name="chevron-right" size={14} />
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {((!cloud && !cloudSearch.length) || groups.length > 0) && (
+                  <OptionsSection
+                    categories={groups}
+                    client={client}
+                    model={model}
+                    showing={showing}
+                    hideHeader={!!cloud}
+                  />
+                )}
+              </>
             ) : (
               <KeyBindingsSection
                 onClose={onClose}
@@ -193,7 +261,12 @@ export function ConfigurationView({
               />
             )}
           </div>
-          <div className="sb-wb-footer">
+          <div
+            className="sb-wb-footer"
+            hidden={
+              home || ((!!cloud || cloudSearch.length > 0) && !fields.length)
+            }
+          >
             <span>
               {section === "configuration"
                 ? plural(fields.length, "option", "options")

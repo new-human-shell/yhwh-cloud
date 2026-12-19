@@ -2,7 +2,9 @@
 //! primary origin accepts passwords. No session, cookie or second user DB.
 mod file;
 mod folders;
+mod tags;
 mod target;
+pub(crate) use tags::Tags;
 
 use std::sync::Arc;
 
@@ -22,7 +24,18 @@ use folders::Directories;
 use target::{Meta, Target};
 
 // As with /.fs, each PUT is one complete revision. Bound the in-memory file.
-const MAX_BYTES: usize = 64 * 1024 * 1024;
+fn max_bytes() -> usize {
+    static LIMIT: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::env::var("YHWH_DAV_MAX_MIB")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .filter(|size| (1..=1024).contains(size))
+            .unwrap_or(64)
+            * 1024
+            * 1024
+    })
+}
 const PREFIX: &str = "/dav";
 
 #[derive(Clone)]
@@ -121,7 +134,41 @@ async fn serve(
         Ok(false) => return challenge(),
         Err(limited) => return limited.into_response(),
     }
-    let dirs = Directories::new(&state.manager, &username);
+    // dav-server evaluates validators before streaming the body. Keep the
+    // same condition for the atomic operation at flush time, where another
+    // client may already have saved a new revision.
+    let writing = matches!(*req.method(), Method::PUT | Method::DELETE);
+    let if_match = if writing {
+        req.headers().get(header::IF_MATCH).cloned()
+    } else {
+        None
+    };
+    let create_only = writing && req.headers().contains_key(header::IF_NONE_MATCH);
+    if writing
+        && (if_match.as_ref().is_some_and(|value| {
+            value != "*"
+                && !value.to_str().is_ok_and(|s| {
+                    s.strip_prefix("\"sha256:")
+                        .and_then(|s| s.strip_suffix('"'))
+                        .is_some_and(|hex| {
+                            hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())
+                        })
+                })
+        }) || req.headers().get_all(header::IF_MATCH).iter().count() > 1
+            || req.headers().get_all(header::IF_NONE_MATCH).iter().count() > 1
+            || (create_only
+                && (if_match.is_some()
+                    || req.method() == Method::DELETE
+                    || req.headers()[header::IF_NONE_MATCH] != "*")))
+    {
+        return StatusCode::PRECONDITION_FAILED.into_response();
+    }
+    let conditional = if_match.is_some() || create_only;
+    let need_tags = req.method().as_str() == "PROPFIND"
+        || req.headers().contains_key(header::IF_MATCH)
+        || req.headers().contains_key("if");
+    let dirs = Directories::new(&state.manager, &username, need_tags, if_match);
+
     let mut path = match DavPath::from_uri(req.uri()) {
         Ok(p) => p,
         Err(_) => return StatusCode::BAD_REQUEST.into_response(),
@@ -130,6 +177,11 @@ async fn serve(
         return StatusCode::BAD_REQUEST.into_response();
     }
     let method = req.method().as_str();
+    if method == "PROPFIND" && req.headers().get("depth").is_some_and(|d| d == "1") {
+        if let Err(status) = dirs.prepare_listing(&path).await {
+            return status.into_response();
+        }
+    }
     // Never let a recursive operation start at the virtual root or a mount.
     if !matches!(method, "PROPFIND" | "HEAD" | "GET") && !dirs.writable(&path) {
         return StatusCode::FORBIDDEN.into_response();
@@ -161,6 +213,11 @@ async fn serve(
         .autoindex(false)
         .build_handler();
     let mut res = handler.handle(req).await.into_response();
+    // FsError::Exists is how the DAV adapter represents a lost race in
+    // /.fs. dav-server maps it to 405 outside open(); report the real 412.
+    if conditional && res.status() == StatusCode::METHOD_NOT_ALLOWED {
+        *res.status_mut() = StatusCode::PRECONDITION_FAILED;
+    }
     let headers = res.headers_mut();
     headers.insert(
         header::CACHE_CONTROL,

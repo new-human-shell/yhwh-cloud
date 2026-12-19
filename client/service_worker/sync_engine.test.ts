@@ -43,6 +43,31 @@ function waitForEvent(
 }
 
 describe("SyncEngine dirty queue", () => {
+  test("busy spans queued edits through the final remote write", async () => {
+    const { engine, local, remote } = setup();
+    const transitions: boolean[] = [];
+    engine.on({
+      busyChanged: (busy) => {
+        transitions.push(busy);
+      },
+    });
+    await engine.start();
+    try {
+      await vi.waitFor(() => expect(transitions).toEqual([true, false]));
+      await local.writeFile("a.md", encode("a"));
+      await local.writeFile("b.md", encode("b"));
+      engine.requestFileSync("a.md", { type: "local" });
+      engine.requestFileSync("b.md", { type: "local" });
+      expect(transitions).toEqual([true, false, true]);
+      await vi.waitFor(() =>
+        expect(transitions).toEqual([true, false, true, false]),
+      );
+      expect((await remote.readFile("b.md")).data).toEqual(encode("b"));
+    } finally {
+      engine.stop();
+    }
+  });
+
   test("requestFileSync syncs a locally written file", async () => {
     const { engine, local, remote } = setup();
     await local.writeFile("note.md", encode("hello"));

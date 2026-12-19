@@ -4,6 +4,11 @@
     <LinearLayout android:id="@+id/controls" android:orientation="horizontal"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center_vertical">
+        <Button android:id="@+id/boxes" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:minWidth="56dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:textColor="@color/green" android:textSize="14sp"
+            android:textAllCaps="false" android:text="@string/boxes" />
         <TextView
             android:id="@+id/server" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:minHeight="48dp"

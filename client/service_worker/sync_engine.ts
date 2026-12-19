@@ -52,6 +52,9 @@ type SyncEngineEvents = {
   // `undone`: the server's state was put back locally
   writeRefused: (path: string, undone: boolean) => void | Promise<void>;
 
+  // Includes queued local changes, even when no progress ring is visible.
+  busyChanged: (busy: boolean) => void | Promise<void>;
+
   // Sync progress updated
   syncProgress: (
     syncStatus: SyncStatus,
@@ -98,12 +101,22 @@ export class SyncEngine extends EventEmitter<SyncEngineEvents> {
     return this.baseStore.getSafety(hash);
   }
 
+  private busy = false;
+
+  private setBusy(value: boolean) {
+    if (this.busy === value) return;
+    this.busy = value;
+    void this.emit("busyChanged", value);
+  }
+
   requestFileSync(path: string, origin: SyncOrigin) {
     this.queue.mark(path, origin);
+    this.setBusy(true);
   }
 
   requestSpaceSync() {
     this.queue.markFullScan();
+    this.setBusy(true);
   }
 
   /**
@@ -211,6 +224,7 @@ export class SyncEngine extends EventEmitter<SyncEngineEvents> {
       if (this.stopping) {
         return;
       }
+      this.setBusy(true);
       try {
         await this.syncSpace();
       } catch (e: any) {
@@ -226,6 +240,9 @@ export class SyncEngine extends EventEmitter<SyncEngineEvents> {
         if (this.stopping) {
           return;
         }
+        // Only this single consumer can report an empty queue. Finishing
+        // one file never implies a later edit to the same path is synced.
+        this.setBusy(this.queue.hasWork);
         const taken = await this.queue.take(
           Math.min(deadline - Date.now(), 500),
         );

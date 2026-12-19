@@ -173,6 +173,7 @@ mod tests {
     fn inst(id: &str, binding: Binding) -> Arc<SpaceInstance> {
         let prefix = crate::multi::validate::normalize_prefix(binding.prefix());
         Arc::new(SpaceInstance {
+            dav_tags: Default::default(),
             id: id.into(),
             config: SpaceConfig {
                 theme_color: String::new(),

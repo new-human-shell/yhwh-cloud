@@ -94,7 +94,8 @@
   svg { width: 16px; height: 16px; }
 }
 .yc-status {
-  padding: 4px 14px;
+  align-items: center;
+  padding: 0 6px 0 14px;
   gap: 16px;
   display: flex;
   font: 12px/1.4 var(--ui-font);
@@ -102,8 +103,18 @@
   background-color: var(--panel-background-color);
   border-top: 1px solid var(--ui-surface-border-color);
   white-space: nowrap;
-  strong { font-weight: 500; color: var(--root-color); }
-  span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
+  strong {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    max-width: 25%;
+    overflow: hidden;
+    font-weight: 500;
+    color: var(--root-color);
+    .sb-icon-wrap { color: var(--ui-accent-text-color); flex: none; }
+  }
+  > span:first-of-type { overflow: hidden; text-overflow: ellipsis; }
 }
 #sb-main .cm-editor .cm-content { padding-block: 24px 30vh; }
 #sb-main :is(.sb-nav-root-lhs, .sb-nav-root-rhs) {
@@ -127,10 +138,10 @@
 @media (max-width: 900px) {
   .yc-tabs { display: none; }
   .yc-status {
-    padding: 2px 10px;
+    padding: 0 3px 0 10px;
     gap: 10px;
     font-size: 11px;
-    strong, span:not(:first-of-type, .yc-offline) { display: none; }
+    strong, > span:not(:first-of-type, .yc-offline) { display: none; }
   }
   #sb-top .main .inner { font-size: 19px; }
   .yc-format { gap: 6px; scrollbar-width: none; }
@@ -166,4 +177,51 @@
     button { width: 40px; height: 40px; }
   }
   .yc-directory-name { display: none; }
+}
+.yc-sync {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  margin-left: -10px;
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  color: inherit;
+  border-radius: 5px;
+  &:enabled { cursor: pointer; }
+  &:enabled:hover, &:focus-visible { background: var(--subtle-background-color); }
+  &[data-icon="check"] { color: var(--ui-accent-text-color); }
+  &[data-icon="triangle-alert"] { color: var(--tone-warning); }
+  &[data-icon="refresh-cw"] {
+    color: var(--tone-info);
+    @media (prefers-reduced-motion: no-preference) {
+      svg { animation: yc-turn 1.8s linear infinite; }
+    }
+  }
+  @media (pointer: coarse) { width: 40px; height: 36px; }
+}
+@keyframes yc-turn { to { transform: rotate(1turn); } }
+.yc-ribbon button.yc-more { display: none; }
+@media (max-width: 600px) {
+  // Leave the top row for the note title and drawer controls. A single strip
+  // of primary tools sits within thumb reach; the keyboard already has its
+  // own formatting bar when editing.
+  .yc-ribbon {
+    order: 1;
+    border-top: 1px solid var(--ui-surface-border-color);
+    border-bottom: none;
+    padding: 2px 5px;
+    justify-content: space-evenly;
+    button { flex: 1 1 auto; min-width: 34px; height: 44px; }
+    button[aria-label="Settings"] { order: 1; }
+    button[aria-label="New note"] { color: var(--ui-accent-text-color); }
+    button:not(.yc-home, [aria-label="Files"], [data-compact], .yc-more),
+    .yc-grow { display: none; }
+    button.yc-more { display: inline-flex; }
+  }
+  .yc-document .yc-format, #sb-root:has(.sb-keyboard-bar) > .yc-ribbon { display: none; }
+  .yc-status { order: 2; padding-bottom: env(safe-area-inset-bottom); }
+  #sb-root:has(.sb-keyboard-bar) > .yc-status { order: 0; }
 }

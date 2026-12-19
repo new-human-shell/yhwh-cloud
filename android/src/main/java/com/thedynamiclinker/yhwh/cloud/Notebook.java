@@ -5,15 +5,19 @@ import android.net.Uri;
 
 /** Resume inside the service worker's scope even when the server is unreachable. */
 final class Notebook {
-    static final String HOME = "https://asciitomouth.com/";
+    static final String HOME = ServerAddress.DEFAULT;
     private final SharedPreferences preferences;
+    private final String initial;
 
     Notebook(SharedPreferences preferences) {
         this.preferences = preferences;
+        initial = ServerAddress.initial(preferences.getString("server", null),
+            preferences.getString("lastNotebook", null),
+            !hasSelection() && android.webkit.CookieManager.getInstance().getCookie(ServerAddress.LEGACY) != null);
     }
 
     String server() {
-        return preferences.getString("server", HOME);
+        return preferences.getString("server", initial);
     }
 
     String resume() {

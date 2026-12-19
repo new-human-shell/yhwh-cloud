@@ -1,36 +1,45 @@
 # YHWH Cloud for Android
 
-Open [Android downloads](https://thedynamiclinker.com/yhwh/android/mobile/) and choose YHWH Cloud. Requires Android 8 or later and a current Android System WebView. The first launch shows **Server address** with `asciitomouth.com` filled in. Tap **Continue**, or enter your own trusted domain or notebook address. The app opens your server’s sign-in screen, where you use the same credentials as on the web. Open your notebook while connected and wait for **Ready offline** in the bottom bar.
+Open the app in airplane mode. **Horeb** is an empty, private box ready for your first note. Every note is an ordinary file. No account is required.
 
-Reopening the app starts at the last notebook, including offline. WebView keeps a local copy through the editor’s service worker and IndexedDB. Changes sync back to the Markdown directory when the server is reachable again. Let sync finish before signing out, uninstalling or clearing app storage.
+Choose **Boxes → Open a folder as a box** to use an existing local folder, or create one in the Android folder picker. For example, choose `Documents/Horeb` to share a folder with YHWH Mobile. You can switch between several boxes. Each has independent settings and can connect to a different cloud.
 
-Tap the server name at the top to switch servers, or long-press the app icon and select **Choose server**. Tap **Account** to open your server’s profile and sign-in controls. Dismiss the keyboard to show the bar. Updates keep the current server, login cookies and offline data.
+The private box lives inside app storage. Uninstalling the app or clearing its data deletes that box. For files you want to keep independently of the app, use a shared folder. Android 11 and later ask for All files access only when opening a shared box. Direct filesystem access lets the editor safely replace a note and makes the same files available to other apps. The picker accepts device folders and mounted SD cards on Android 11+, excluding virtual document providers. If you decline permission, the private box still works.
 
-A bare domain uses HTTPS. Include the notebook path if you have one. To work with a desktop directory over USB, run these from the checkout on the computer after building the server and connecting your Android device with USB debugging enabled.
+## Sync
 
-    adb reverse tcp:4545 tcp:4545
-    ./yhwh-cloud --no-browser ~/YHWH
+Open **Settings → Sync** and enter your HTTPS server, account and password. New connections default to `yhwhs.cloud`. Choose a folder from the server, such as `https://yhwhs.cloud/dav/main/`. The server must expose WebDAV at `/dav/` and supply strong entity tags. Use the same account as the website. HTTP is limited to localhost and 127.0.0.1 during development.
 
-Paste the printed loopback URL, including the notebook path, in **Server address**. Reconnect the same way to sync after disconnecting. Only localhost and 127.0.0.1 accept plain HTTP.
+The corner icon shows the current sync state. Open it for details. Uploads and downloads run on workers, with the same reconciliation code used on desktop. Android can also run a network job in the background roughly every 15 minutes while a box is connected. Power management, network availability and force-stop can delay that job. Open the app to catch up immediately.
 
-Files you explicitly export go to a location you choose in the system picker. Android opens external web, email and telephone links in their associated apps.
+- A conflict preserves the local edit in a separate file. A confirmed remote deletion moves the local copy under `.trash/`. Review both sides if a large batch of deletions pauses.
+- Hidden paths stay local. Each box stores tab-separated options in `.yhwh/settings`. CSS from `.obsidian/snippets/` loads alongside the bundled snippets.
+- Android keeps its box list and encrypted connection secrets in `files/.config/yhwh-cloud/`, with keys held in Android Keystore. The sync baseline lives separately in `files/.local/state/yhwh-cloud/` so clearing the cache cannot erase it.
+- Use **Sign in on the web** to inspect the server. The hosted WebView has its own login and offline data. It cannot access the local editor’s native bridge.
 
-## Build
+Upgrades preserve your saved server, last hosted notebook, WebView cookies and offline cache, including existing `asciitomouth.com` profiles. Changing the default for new connections does not move files or credentials between domains. Finish any outstanding browser edits before connecting a folder to that notebook. To return to the old server picker, hold the app icon and choose **Choose server**.
 
-Run from this directory with JDK 17, Android SDK platform 36, build tools 36.0.0 and ANDROID_HOME set to the SDK. On NixOS, enter `nix-shell` here first.
+## Build and test
 
-    make
-    make check
-    adb install -r build/outputs/apk/debug/yhwh-cloud-debug.apk
+Use Node 24, JDK 17+, Android SDK platform 36 and build tools 36.0.0. Set ANDROID_HOME to the SDK. From the repository root, run the following.
 
-Use a disposable emulator to test. Check that a clean install opens the address picker, **Continue** opens the server’s sign-in page, the keyboard leaves the active line visible, Back returns to the last note and Android’s document picker handles attachments. Test a cold launch after removing the reverse port with `adb reverse --remove tcp:4545`. Edit a note and close and reopen the app while disconnected. Restore the port and confirm the text arrives on disk.
+    npm ci
+    make -C android
+    make -C android check
+    adb install -r android/build/outputs/apk/debug/yhwh-cloud-debug.apk
+
+The Makefile builds the shared editor bundle first. Set GRADLE=gradle to use a local Gradle 8.14.3. The debug package is **YHWH Cloud Preview**, installable alongside the signed release. Use Android 8 or newer with a current Android System WebView.
+
+For a device smoke test, create a note offline, close the app, reopen and verify its text. Import a photo, rename a note and check that edits in another file manager appear on refresh. On a disposable cloud, connect two devices, edit the same note offline and reconnect. Check the conflict copy, server contents and recovery from trash. Test a real upgrade separately with the release key.
 
 ## Release
 
-Use `make key` once for a new distribution only. Keep both files in `~/.local/share/yhwh-cloud` private and back them up together. Pass `KEYS=/path/to/keys` to use another signing directory. Updates require the original key and a higher versionCode in build.gradle.
+The [download page](https://thedynamiclinker.com/yhwh/android/mobile/) lists the distributed APK. Updates require the existing release key and a higher versionCode. For a **new distribution only**, `make key` generates a key in `~/.local/share/yhwh-cloud/`. Back up both files privately. Pass KEYS=/path/to/keys to use a different directory.
+
+From this directory, run the following with the production key and publisher configured.
 
     make release
     adb install -r build/yhwh-cloud.apk
     make publish
 
-The last command publishes a separate APK Worker at /yhwh/android/yhwh-cloud.apk and compares its bytes with the local release. It needs a configured Wrangler account, curl and the [the-third-mountain publisher](https://github.com/thedynamiclinker/the-third-mountain/blob/master/bin/publish-apk). Pass `PUBLISHER=/path/to/bin/publish-apk` when building outside Root.
+Publish verifies the live package name, signer and version before replacing the APK Worker at `/yhwh/android/yhwh-cloud.apk`. It then compares the downloaded bytes against the local release. It needs a configured Wrangler account, curl and the [APK publisher](https://github.com/thedynamiclinker/the-third-mountain/blob/master/bin/publish-apk). Set PUBLISHER=/path/to/bin/publish-apk when building outside Root.

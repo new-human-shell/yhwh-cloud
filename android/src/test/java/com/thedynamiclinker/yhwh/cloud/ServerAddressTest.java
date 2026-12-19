@@ -6,7 +6,17 @@ import static org.junit.Assert.assertNull;
 import org.junit.Test;
 
 public class ServerAddressTest {
+    @Test public void newAndReturningServers() {
+        assertEquals("https://yhwhs.cloud/", ServerAddress.initial(null, null, false));
+        assertEquals("https://asciitomouth.com/", ServerAddress.initial(null, null, true));
+        assertEquals("https://asciitomouth.com/",
+            ServerAddress.initial(null, "https://asciitomouth.com/old/note", false));
+        assertEquals("https://custom.example.org/room/",
+            ServerAddress.initial("https://custom.example.org/room/", null, true));
+    }
+
     @Test public void domainUsesHttps() {
+        assertEquals("https://yhwhs.cloud/", ServerAddress.parse(" yhwhs.cloud "));
         assertEquals("https://asciitomouth.com/", ServerAddress.parse(" asciitomouth.com "));
         assertEquals("https://example.com/", ServerAddress.parse("HTTPS://EXAMPLE.COM:443/"));
         assertEquals("https://example.org:8443/my%20notes/", ServerAddress.parse("example.org:8443/my%20notes"));

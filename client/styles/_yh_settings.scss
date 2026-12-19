@@ -271,3 +271,89 @@ dialog.yh-settings {
     .yh-settings-close { width: 38px; height: 38px; }
   }
 }
+
+.sb-workbench.sb-wb-configuration {
+  // A settings sheet on phones, with a separate list of sections. A narrow
+  // docked Workbench keeps its compact selector so the editor remains usable.
+  .yh-settings-nav[data-phone] {
+    flex: 1 1 auto;
+    border: none;
+    padding: 6px 16px 24px;
+    background: transparent;
+    h2 { font-size: 21px; letter-spacing: -.02em; padding-left: 0; }
+    h3 { margin-inline: 0; padding-left: 0; }
+    button {
+      gap: 14px;
+      min-height: 48px;
+      border-radius: 0;
+      border-bottom: 1px solid var(--sb-settings-line);
+      padding-inline: 0;
+      font-size: 16px;
+      .sb-icon-wrap:first-child { color: var(--ui-accent-text-color); }
+    }
+  }
+
+  .yh-settings-bar .yh-settings-back { margin: 0 0 0 -10px; }
+  :is(.sb-workbench-body, .sb-wb-footer, .sb-wb-cfg-head)[hidden] { display:none; }
+  .yh-cloud-section {
+    padding: 5px 0 14px;
+    p { line-height: 1.5; color: var(--sb-settings-muted); margin: 6px 0 16px; overflow-wrap: anywhere; }
+    h4 { font-size: 15px; margin: 24px 0 0; }
+    .yh-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sb-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      border-radius: 6px;
+      font-size: 13px;
+      @media (pointer: coarse) { min-height: 44px; font-size: 14px; }
+    }
+    .yh-guide {
+      display: flex;
+      gap: 18px;
+      align-items: center;
+      padding: 20px 0;
+      margin-top: 24px;
+      border-top: 1px solid var(--sb-settings-line);
+      img { width: 30%; max-width: 120px; opacity: .75; }
+      p { margin-bottom: 0; }
+    }
+    .yh-address {
+      display: grid;
+      margin-top: 24px;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      label { font-weight: 500; }
+      small { grid-column: 1 / -1; color: var(--ui-accent-text-color); }
+      input {
+        display: block;
+        box-sizing: border-box;
+        margin-top: 6px;
+        height: 34px;
+        padding-inline: 8px;
+        border: 1px solid var(--sb-settings-line);
+        border-radius: 6px;
+        background: var(--text-field-background-color);
+        color: var(--root-color);
+        font-size: 13px;
+        width: 100%;
+        @media (pointer: coarse) { height: 44px; font-size: 16px; }
+      }
+    }
+  }
+}
+.yh-server-copy {
+  margin-top: 8px;
+  pre {
+    max-height: 28vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--panel-background-color);
+    font: 13px/1.5 var(--editor-monospace-font, monospace);
+  }
+}

@@ -262,16 +262,12 @@ pub async fn handle_fs_get(
     let path_inner = path.clone();
     match run_blocking(move || {
         let (data, meta) = state_inner.space.read_file(&path_inner)?;
-        let hash = match state_inner.fs_guard.cached_hash(&path_inner, &meta) {
-            Some(hash) => hash,
-            None => {
-                let hash = sha256_hex(&data);
-                state_inner
-                    .fs_guard
-                    .record(&path_inner, &meta, hash.clone());
-                hash
-            }
-        };
+        // An external editor may have preserved size and mtime. When the
+        // bytes are in hand the ETag must always describe those exact bytes.
+        let hash = sha256_hex(&data);
+        state_inner
+            .fs_guard
+            .record(&path_inner, &meta, hash.clone());
         Ok((data, meta, hash))
     })
     .await
@@ -644,7 +640,11 @@ fn evaluate_preconditions(
             let current_meta = space.get_file_meta(path);
             match (expected, current_meta) {
                 (Some(expected), Ok(current)) => {
-                    let current_hash = fs_guard.hash_for(space, path)?;
+                    // Under the path lock, validate the actual bytes even
+                    // if a same-size edit preserved the previous timestamp.
+                    let (bytes, meta) = space.read_file(path)?;
+                    let current_hash = sha256_hex(&bytes);
+                    fs_guard.record(path, &meta, current_hash.clone());
                     if current_hash != expected {
                         return Ok(Some(Some((current, Some(current_hash)))));
                     }

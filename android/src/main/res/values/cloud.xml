@@ -1,4 +1,10 @@
 <resources>
+    <string name="shared">Open a shared folder</string>
+    <string name="shared_reason">Shared boxes use regular files so other apps can edit them. Android requires All files access for this. After granting it, choose a folder on this device. Cancel to keep using the private box.</string>
+    <string name="upgrade_title">Your hosted notebook is still here</string>
+    <string name="upgrade_body">Open it to finish syncing any offline edits. You can return later by holding the app icon and choosing Choose server. In Boxes, open Sync to connect a local folder to that notebook.</string>
+    <string name="hosted">Open notebook</string>
+    <string name="boxes">Boxes</string>
     <string name="app_name">YHWH Cloud</string>
     <string name="offline">Can’t reach %1$s</string>
     <string name="choose">Choose server</string>

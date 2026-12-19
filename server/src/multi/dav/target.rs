@@ -16,16 +16,17 @@ use silverbullet_server_common::types::parent_folders;
 use tokio::sync::OnceCell;
 use tower::ServiceExt;
 
-use super::{Account, MAX_BYTES};
+use super::{max_bytes, Account};
 use crate::auth::{AccessLevel, AccessPolicy};
 use crate::multi::instance::SpaceInstance;
 use crate::path_rules::{blocks_folder_delete, covering_folder};
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct Meta {
-    folder: bool,
-    size: u64,
-    mtime: u64,
+    pub(super) folder: bool,
+    pub(super) size: u64,
+    pub(super) mtime: u64,
+    pub(super) tag: Option<String>,
 }
 
 impl Meta {
@@ -46,11 +47,21 @@ impl Meta {
             folder: false,
             size: number("x-content-length")?,
             mtime: number("x-last-modified")?,
+            tag: Some(
+                h.get(CONTENT_REVISION_HEADER)
+                    .and_then(|v| v.to_str().ok())
+                    .ok_or(FsError::GeneralFailure)?
+                    .trim_matches('"')
+                    .to_owned(),
+            ),
         })
     }
 }
 
 impl DavMetaData for Meta {
+    fn etag(&self) -> Option<String> {
+        self.tag.clone()
+    }
     fn len(&self) -> u64 {
         self.size
     }
@@ -73,6 +84,8 @@ pub(super) fn visible(path: &str) -> bool {
 pub(super) struct Mount {
     pub instance: Arc<SpaceInstance>,
     pub account: Account,
+    need_tags: bool,
+    if_match: Option<HeaderValue>,
     // One listing per HTTP request. The embedded library is not user data.
     entries: OnceCell<BTreeMap<String, Meta>>,
     // dav-server reads the new entity tag immediately after a PUT.
@@ -80,13 +93,41 @@ pub(super) struct Mount {
 }
 
 impl Mount {
-    pub fn new(instance: Arc<SpaceInstance>, account: Account) -> Self {
+    pub fn new(
+        instance: Arc<SpaceInstance>,
+        account: Account,
+        need_tags: bool,
+        if_match: Option<HeaderValue>,
+    ) -> Self {
         Self {
             instance,
             account,
+            need_tags,
+            if_match,
             entries: OnceCell::new(),
             uploaded: OnceCell::new(),
         }
+    }
+
+    pub async fn tagged(&self, mut entries: Vec<(String, Meta)>) -> FsResult<Vec<(String, Meta)>> {
+        if !self.need_tags || entries.is_empty() {
+            return Ok(entries);
+        }
+        let instance = self.instance.clone();
+        let files = instance
+            .source_view
+            .as_ref()
+            .ok_or(FsError::Forbidden)?
+            .own_files()
+            .clone();
+        crate::router::run_blocking(move || {
+            for (name, meta) in &mut entries {
+                instance.dav_tags.fill(&*files, name, meta)?;
+            }
+            Ok(entries)
+        })
+        .await
+        .map_err(|_| FsError::GeneralFailure)
     }
 
     pub async fn entries(&self) -> FsResult<&BTreeMap<String, Meta>> {
@@ -121,6 +162,7 @@ impl Mount {
                         file.name,
                         Meta {
                             folder: false,
+                            tag: None,
                             size: file.size.max(0) as u64,
                             mtime: file.last_modified.max(0) as u64,
                         },
@@ -168,12 +210,22 @@ impl Target {
         if self.path.is_empty() {
             return Ok(Meta::folder());
         }
-        self.mount
+        let meta = self
+            .mount
             .entries()
             .await?
             .get(&self.path)
             .cloned()
-            .ok_or(FsError::NotFound)
+            .ok_or(FsError::NotFound)?;
+        if meta.folder || !self.mount.need_tags {
+            return Ok(meta);
+        }
+        Ok(self
+            .mount
+            .tagged(vec![(self.path.clone(), meta)])
+            .await?
+            .remove(0)
+            .1)
     }
 
     async fn request(
@@ -230,7 +282,7 @@ impl Target {
         if stat.is_dir() {
             return Err(FsError::Forbidden);
         }
-        if stat.len() > MAX_BYTES as u64 {
+        if stat.len() > max_bytes() as u64 {
             return Err(FsError::TooLarge);
         }
         let res = self.request(Method::GET, false, Bytes::new(), None).await?;
@@ -240,7 +292,7 @@ impl Target {
             .get(CONTENT_REVISION_HEADER)
             .cloned()
             .ok_or(FsError::GeneralFailure)?;
-        let bytes = to_bytes(res.into_body(), MAX_BYTES)
+        let bytes = to_bytes(res.into_body(), max_bytes())
             .await
             .map_err(|_| FsError::TooLarge)?;
         Ok((bytes, meta, revision))
@@ -252,7 +304,11 @@ impl Target {
     }
 
     pub async fn put(&self, data: Bytes, create_new: bool) -> FsResult<Meta> {
-        let condition = create_new.then(|| (header::IF_NONE_MATCH, HeaderValue::from_static("*")));
+        let condition = if create_new {
+            Some((header::IF_NONE_MATCH, HeaderValue::from_static("*")))
+        } else {
+            self.mount.if_match.clone().map(|v| (header::IF_MATCH, v))
+        };
         let res = self.request(Method::PUT, false, data, condition).await?;
         let meta = Meta::from_headers(res.headers())?;
         let _ = self.mount.uploaded.set((self.path.clone(), meta.clone()));
@@ -270,7 +326,9 @@ impl Target {
             Method::DELETE,
             folder,
             Bytes::new(),
-            revision.map(|v| (header::IF_MATCH, v)),
+            revision
+                .or_else(|| self.mount.if_match.clone())
+                .map(|v| (header::IF_MATCH, v)),
         )
         .await
         .map(|_| ())

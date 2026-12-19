@@ -1,6 +1,8 @@
 import { Icon, Select } from "@silverbulletmd/silverbullet/ui";
 
 const icons: Record<string, string> = {
+  Box: "box",
+  Publish: "globe",
   Appearance: "palette",
   Editor: "text-cursor-input",
   Layout: "panels-top-left",
@@ -25,6 +27,7 @@ const tools = [
 export function SettingsNav(props: {
   categories: string[];
   narrow: boolean;
+  phone?: boolean;
   category?: string;
   hotkeys: boolean;
   select: (category?: string) => void;
@@ -76,16 +79,23 @@ export function SettingsNav(props: {
     );
   }
   return (
-    <nav className="yh-settings-nav" aria-label="Configuration sections">
+    <nav
+      className="yh-settings-nav"
+      data-phone={props.phone || undefined}
+      aria-label="Configuration sections"
+    >
       <h2>Settings</h2>
       {items.map(({ label, icon, action }, i) => (
         <button
           key={label}
           type="button"
           onClick={action}
-          aria-current={i === active ? "page" : undefined}
+          aria-current={!props.phone && i === active ? "page" : undefined}
         >
           <Icon name={icon} size={16} /> {label}
+          {props.phone && (
+            <Icon name="chevron-right" size={16} class="yh-settings-jump" />
+          )}
         </button>
       ))}
       <h3>Tools</h3>

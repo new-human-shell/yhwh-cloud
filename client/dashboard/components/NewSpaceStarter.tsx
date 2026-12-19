@@ -34,7 +34,7 @@ export function useFolderHasNotes(
   return hasNotes;
 }
 
-/** Starter choices for the New directory form; inert when `skip` is set. */
+/** Starter choices for the New box form; inert when `skip` is set. */
 export function useStarter(
   skip: boolean,
   folder: string,
@@ -84,7 +84,7 @@ export function GitModeOptions({ starter }: { starter: StarterState }) {
           checked={starter.gitMode === "sync"}
           onChange={() => starter.setGitMode("sync")}
         />{" "}
-        Keep in sync — this directory syncs with the repo from now on
+        Keep in sync — this box syncs with the repo from now on
       </label>
     </fieldset>
   );

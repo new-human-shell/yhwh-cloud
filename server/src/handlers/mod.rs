@@ -1,5 +1,6 @@
 pub mod accounts;
 pub mod auth;
+pub mod box_appearance;
 pub mod bundle;
 pub mod byte_range;
 pub mod control;

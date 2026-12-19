@@ -1,0 +1,62 @@
+{
+  "name": "yhwh-cloud",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "main": "desktop.mjs",
+  "description": "YHWH Cloud • Markdown boxes on your own disk",
+  "author": "New Human Shell",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "test": "node --test tests/*.mjs",
+    "appimage": "node build.mjs && electron-builder --linux AppImage",
+    "pack": "node build.mjs && electron-builder"
+  },
+  "dependencies": {
+    "saxes": "6.0.0",
+    "marked": "17.0.1"
+  },
+  "devDependencies": {
+    "dompurify": "3.3.3",
+    "electron": "45.8.2",
+    "electron-builder": "26.8.1"
+  },
+  "build": {
+    "appId": "com.thedynamiclinker.yhwh.cloud",
+    "productName": "YHWH Cloud",
+    "files": [
+      "dist/**",
+      "*.mjs",
+      "preload.cjs",
+      "!build.mjs",
+      "!ui.mjs",
+      "!bridge.mjs",
+      "!background.mjs",
+      "!verify-package.mjs",
+      "!editor.mjs"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "dist/icon.png"
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ]
+    }
+  }
+}

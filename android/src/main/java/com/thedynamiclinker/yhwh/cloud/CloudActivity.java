@@ -53,6 +53,7 @@ public final class CloudActivity extends Activity {
         server = browser.findViewById(R.id.server);
         View account = browser.findViewById(R.id.account);
         View controls = browser.findViewById(R.id.controls);
+        browser.findViewById(R.id.boxes).setOnClickListener(v -> finish());
         server.setOnClickListener(v -> chooseServer());
         account.setOnClickListener(v -> web.loadUrl(notebook.origin() + "/.dashboard/profile"));
         int maxFormWidth = Math.round(430 * getResources().getDisplayMetrics().density);
@@ -65,7 +66,7 @@ public final class CloudActivity extends Activity {
                 params.width = formWidth;
                 form.setLayoutParams(params);
             }
-            server.setMaxWidth(Math.round(width * 0.66f));
+            server.setMaxWidth(Math.round(width * 0.52f));
         });
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -93,7 +94,11 @@ public final class CloudActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
-        notebook = new Notebook(getPreferences(MODE_PRIVATE));
+        String address = getIntent().getStringExtra("url");
+        // Opening a box's hosted copy must not change the default notebook
+        // or erase the last offline URL selected in the original app.
+        notebook = new Notebook(address == null ? getPreferences(MODE_PRIVATE)
+            : getSharedPreferences("Hosted." + Uri.encode(Uri.parse(address).getAuthority()), MODE_PRIVATE));
         downloads = new Downloads(this, web, notebook);
         web.setDownloadListener(downloads);
         web.setWebViewClient(new Navigation());
@@ -102,7 +107,9 @@ public final class CloudActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
-        if ((getPackageName() + ".SERVER").equals(getIntent().getAction()) || !knownServer()) {
+        if (address != null && notebook.select(address)) {
+            openBrowser(notebook.server());
+        } else if ((getPackageName() + ".SERVER").equals(getIntent().getAction()) || !knownServer()) {
             chooseServer();
         } else {
             openBrowser(notebook.resume());
@@ -112,7 +119,7 @@ public final class CloudActivity extends Activity {
     private void back() {
         if (chooser.getVisibility() == View.VISIBLE && knownServer()) cancelSelection();
         else if (web.canGoBack()) web.goBack();
-        else moveTaskToBack(true);
+        else finish();
     }
 
     @Override
@@ -123,7 +130,7 @@ public final class CloudActivity extends Activity {
 
     private boolean knownServer() {
         // Version 1.0 could sign into the default host before storing an address.
-        return notebook.hasSelection() || CookieManager.getInstance().hasCookies();
+        return notebook.hasSelection() || CookieManager.getInstance().getCookie(ServerAddress.LEGACY) != null;
     }
 
     private void openBrowser(String url) {

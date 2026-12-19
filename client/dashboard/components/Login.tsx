@@ -45,7 +45,7 @@ export function Login({
             busy={busy}
             showSharedComputer
             clientEncryption={globalThis.isSecureContext}
-            clientEncryptionHint="Sign in again when opening a directory to unlock its offline copy."
+            clientEncryptionHint="Sign in again when opening a box to unlock its offline copy."
             initialClientEncryption={!!localStorage.getItem("enableEncryption")}
             onSubmit={({
               username,

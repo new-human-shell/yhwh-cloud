@@ -7,6 +7,7 @@ pub mod disk;
 pub mod embed;
 pub mod http;
 pub mod legacy_repositories;
+pub mod media;
 pub mod readonly;
 
 pub use conditional::{ConditionalSpacePrimitives, WritePrecondition};

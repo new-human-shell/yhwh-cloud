@@ -1,6 +1,95 @@
 # YHWH Cloud
 
-Open a directory. Write Markdown. Link notes with `[[double brackets]]`. The files belong to you.
+A **box** is an ordinary folder. Open it, write Markdown, and link notes
+with `[[double brackets]]`. Both installed apps open local files without
+a network login. Connecting a box is optional.
+
+## Desktop and Android
+
+```sh
+npm ci
+make desktop
+make appimage
+make install-desktop  # optional Linux x86-64 application menu
+```
+
+Use Node 24 and npm. Choose **Open a box** for an existing folder or
+**New note** to write in the first box. Press Ctrl+O for files, Ctrl+Shift+F
+to search inside notes, Ctrl+P for commands and Ctrl+, for settings. Use
+Cmd on a Mac. Open Outline and choose Backlinks to see incoming links. On Android use the folder drawer, **cd** and the gear.
+Try **Reading view** to follow links and see embedded pictures. Files over
+3 MiB sync without opening in the text editor. For large attachments, copy
+the file into the folder. In-app attachment selection is limited to 12 MiB.
+
+[Android APK](https://thedynamiclinker.com/yhwh/android/yhwh-cloud.apk) ·
+[Android build](android/README.md) · [Desktop builds and paths](desktop/README.md)
+
+### Sync a private box
+
+Choose **Settings → Sync**. Use a single WebDAV collection, for example
+`https://yhwhs.cloud/dav/main/`, and the account you use in the
+[web editor](https://yhwhs.cloud/home). Only sign in to a server you trust.
+Use an empty second box to download files onto another device. A populated
+box merges both ways, including visible subfolders. Hidden paths stay local.
+Sync runs while the application is open, shortly after saves, on reconnect
+and every 30 seconds. While the editor is closed, Android can also run
+a scheduled job about every 15 minutes, subject to battery restrictions.
+Tap the lower-right icon for details. The server
+records Git history. Local-only boxes use ordinary files and a trash folder.
+
+Sync compares local size and modification time and the server's strong
+ETag with the previous pair. If both changed, the server version is kept
+as a sibling named `(cloud conflict …)` before the local copy is uploaded.
+Review both. A changed note wins over a deletion. Deletions otherwise
+propagate, with local removals going to `.yhwh/trash`. Back up folders
+before first sync. An external tool that preserves exact timestamps and
+sizes can hide changes. Keep one sync engine active per local folder.
+
+### Publish a separate box
+
+[Host your own server](hosting/README.md) with private `main` and public
+`docs`. Choose **Settings → Publish → Set up** for a separate Documentation
+box. Confirm the public destination, sign in and edit `index.md`.
+**All visible files in the public box are public**, including attachments.
+The server administrator controls reader access.
+
+To share a snapshot of selected notes, return to a private box. In
+**Publish → Publish selected notes**, review each Markdown copy, including
+any replacements, then confirm. Frontmatter and linked files stay behind.
+Check for private details in the text. The public copies sync separately.
+[Read the guide](https://yhwhs.cloud/docs/Publish) or edit the
+[example documentation box](hosting/Documentation-box/index.md).
+
+[Preview a DigitalOcean and Cloudflare setup](docs/Provisioning.md). The
+installer requires an explicit apply step. Register the domain separately.
+
+### Change the defaults
+
+Edit **Box settings** or **Global settings** as text. For example, in
+`.yhwh/settings` these lines select an 18 px editor, a readable line length,
+live preview and a visible toolbar.
+
+```text
+size 18
+width readable
+live on
+toolbar on
+```
+
+Set `spelling` or `art` to `off` to disable them. Use `snippet.ld off` to
+disable heading colors. Both installed apps include the styles under
+`box/snippets/`. Put additional CSS in `.obsidian/snippets/` or
+`.yhwh/snippets/`, then choose **Appearance → Reload**. Later names win.
+Only note typography and layout rules are imported. External URLs and
+at-rules are ignored. The browser maps styles to its editor using
+`client/styles/_box_snippets.scss`. Hidden files are local to each copy.
+The app includes a Phoenician font. Other ancient scripts use system fonts.
+
+Run `make test-box desktop-test test-box-ui` (set `CHROMIUM_PATH` for
+an existing Chrome installation) and see [the native interface](box/bridge.md)
+and [server storage tests](docs/Administration/Server/YHWH%20Cloud%20storage.md).
+
+## Browser and server
 
 ```sh
 npm ci
@@ -10,7 +99,7 @@ make build-rs
 
 Build with Node 24, npm, stable Rust and a C toolchain. The launcher uses Python 3.10+ and opens a loopback-only editor. An empty directory gets two editable examples. Your notes and attachments stay in the chosen folder. The search index and local settings for the server live under `$XDG_STATE_HOME/yhwh-cloud` (normally `~/.local/state/yhwh-cloud`). Use a trusted, single-user computer for this unauthenticated local mode. Use `--no-browser` to print the address or `--port` to change ports.
 
-For a multi-user server, run `./yhwh-cloud server ./data` and finish account setup locally before putting it behind HTTPS. Open **/home** to choose a directory. A regular login keeps an offline copy after initial sync. Wait for **Ready offline** in the bottom bar, then bookmark that directory and open it directly when offline. Edits sync back to regular files in the server directory. Shared computer sessions skip offline storage. A separate local folder is independent of hosted directories.
+For a multi-user server, run `./yhwh-cloud server ./data` and finish account setup locally before putting it behind HTTPS. Open **/home** to choose a directory. A regular login keeps an offline copy after initial sync. Wait for **Ready offline** in the bottom bar, then bookmark that directory and open it directly when offline. Edits sync back to regular files in the server directory. Shared computer sessions skip offline storage. A folder opened by this loopback launcher is independent of hosted directories.
 
 | Action | Shortcut |
 | --- | --- |
@@ -27,7 +116,7 @@ Use Cmd on macOS. The left ribbon opens the graph, daily journal, templates, tag
 
 ## Network login
 
-In YHWH Cloud for Android, enter the server domain and tap **Continue**. Use the same username and password as in the browser. Tap the server name to switch, or **Account** for your profile. Updates keep the last directory so offline startup still works.
+On Android, choose **Settings → Sync → Web editor → Open**, enter the server domain and tap **Continue**. Use the same username and password as in the browser. Tap the server name to switch, or **Account** for your profile. Updates keep the last directory so offline startup still works.
 
 In the web directory chooser open **Connect from Files**. In Nemo press **Ctrl+L** and paste the address starting with `davs://`. Other WebDAV clients use the HTTPS address, for example `https://notes.example.org/dav/`. Choose a generic WebDAV connection. A successful sign-in shows the account's folders. Open one and edit the Markdown files in place. Keep your own local directory or the browser's offline copy for disconnected work. A WebDAV mount needs a connection.
 
@@ -35,7 +124,7 @@ In the web directory chooser open **Connect from Files**. In Nemo press **Ctrl+L
 
 Set `primaryUrl` to the HTTPS origin in server.json. Run the server on a private interface behind a reverse proxy that preserves Host, sets X-Forwarded-Proto to https, and passes WebDAV methods and headers. Enable the route on the account server with `YHWH_WEBDAV=1 ./yhwh-cloud server DATA`. Reserve `/dav/` for this service. The loopback directory launcher stays independent.
 
-The file service uses the server's local account passwords, login throttling, membership and path permissions. It exposes plain single-prefix directories without nested mounts. Names follow the URL prefixes. Dot files, internal Git history and bundled library files stay out of the listing. Transfers are limited to 64 MiB per file. COPY needs a new name. Move within one directory tree, and copy via a local folder to transfer between roots. A move copies the destination first and only removes the matching source revision. Interrupted moves can leave both copies. Locks coordinate WebDAV clients during a server run. Web editor changes can still arrive while a file is open.
+The file service uses the server's local account passwords, login throttling, membership and path permissions. It exposes plain single-prefix directories without nested mounts. Names follow the URL prefixes. Dot files, internal Git history and bundled library files stay out of the listing. The default transfer limit is 64 MiB per file. Set `YHWH_DAV_MAX_MIB` to adjust it. COPY needs a new name. Move within one directory tree, and copy via a local folder to transfer between roots. A move copies the destination first and only removes the matching source revision. Interrupted moves can leave both copies. Locks coordinate WebDAV clients during a server run. Web editor changes can still arrive while a file is open.
 
 After building, run `python3 scripts/test-webdav.py` to test a disposable account server. Pass a different server binary as the first argument if needed.
 

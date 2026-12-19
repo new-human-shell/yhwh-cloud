@@ -2,7 +2,10 @@
 //! Mutations run inside the ordinary /.fs routes, including their write
 //! guards, per-folder access rules, revision attribution and file events.
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::{to_bytes, Body};
@@ -11,12 +14,14 @@ use axum::response::Response;
 use bytes::Bytes;
 use dav_server::fs::{DavMetaData, FsError, FsResult};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
+use sha2::{Digest, Sha256};
 use silverbullet_server_common::revision::CONTENT_REVISION_HEADER;
 use silverbullet_server_common::types::parent_folders;
+use silverbullet_server_common::{SpaceError, SpacePrimitives};
 use tokio::sync::OnceCell;
 use tower::ServiceExt;
 
-use super::{Account, MAX_BYTES};
+use super::{max_bytes, Account};
 use crate::auth::{AccessLevel, AccessPolicy};
 use crate::multi::instance::SpaceInstance;
 use crate::path_rules::{blocks_folder_delete, covering_folder};
@@ -26,6 +31,7 @@ pub(super) struct Meta {
     folder: bool,
     size: u64,
     mtime: u64,
+    tag: Option<String>,
 }
 
 impl Meta {
@@ -46,6 +52,10 @@ impl Meta {
             folder: false,
             size: number("x-content-length")?,
             mtime: number("x-last-modified")?,
+            tag: h
+                .get(CONTENT_REVISION_HEADER)
+                .and_then(|v| v.to_str().ok())
+                .map(|v| v.trim_matches('"').to_string()),
         })
     }
 }
@@ -53,6 +63,9 @@ impl Meta {
 impl DavMetaData for Meta {
     fn len(&self) -> u64 {
         self.size
+    }
+    fn etag(&self) -> Option<String> {
+        self.tag.clone()
     }
     fn modified(&self) -> FsResult<SystemTime> {
         Ok(UNIX_EPOCH + Duration::from_millis(self.mtime))
@@ -70,6 +83,39 @@ pub(super) fn visible(path: &str) -> bool {
         .all(|part| !part.is_empty() && !part.starts_with('.') && !part.contains(['\\', '\0']))
 }
 
+/// List oversized attachments too. A cold scan must not load a whole video
+/// into RAM, or hide the other files when one exceeds the transfer limit.
+fn content_hash(
+    guard: &crate::fs_guard::FsGuard,
+    files: &dyn SpacePrimitives,
+    path: &str,
+    meta: &mut Meta,
+) -> Result<String, SpaceError> {
+    let current = files.get_file_meta(path)?;
+    meta.size = current.size.max(0) as u64;
+    meta.mtime = current.last_modified.max(0) as u64;
+    if let Some(hash) = guard.cached_hash(path, &current) {
+        return Ok(hash);
+    }
+    let mut digest = Sha256::new();
+    let mut start = 0;
+    while start < meta.size {
+        let length = (meta.size - start).min(1024 * 1024) as usize;
+        let (chunk, revision) = files.read_file_range(path, start, length)?;
+        if chunk.len() != length
+            || current.last_modified != revision.last_modified
+            || current.size != revision.size
+        {
+            return Err(SpaceError::PreconditionFailed);
+        }
+        digest.update(chunk);
+        start += length as u64;
+    }
+    let hash = format!("{:x}", digest.finalize());
+    guard.record(path, &current, hash.clone());
+    Ok(hash)
+}
+
 pub(super) struct Mount {
     pub instance: Arc<SpaceInstance>,
     pub account: Account,
@@ -77,6 +123,10 @@ pub(super) struct Mount {
     entries: OnceCell<BTreeMap<String, Meta>>,
     // dav-server reads the new entity tag immediately after a PUT.
     uploaded: OnceCell<(String, Meta)>,
+    // Recheck the client's precondition inside the application's file lock,
+    // even if another device edited the file while the body was arriving.
+    pub if_match: OnceCell<(String, HeaderValue)>,
+    pub stale: AtomicBool,
 }
 
 impl Mount {
@@ -86,7 +136,38 @@ impl Mount {
             account,
             entries: OnceCell::new(),
             uploaded: OnceCell::new(),
+            if_match: OnceCell::new(),
+            stale: AtomicBool::new(false),
         }
+    }
+
+    /// Hash just the requested directory or file on a worker. A box can
+    /// contain thousands of notes. The normal /.fs cache also covers writes.
+    pub async fn revisions(
+        &self,
+        mut entries: Vec<(String, Meta)>,
+    ) -> FsResult<Vec<(String, Meta)>> {
+        let files = self
+            .instance
+            .source_view
+            .as_ref()
+            .ok_or(FsError::Forbidden)?
+            .own_files()
+            .clone();
+        let guard = self.instance.fs_guard.clone();
+        crate::router::run_blocking(move || {
+            for (path, meta) in &mut entries {
+                if !meta.folder {
+                    let lock = guard.path_lock(path);
+                    let _read = lock.lock().unwrap_or_else(|e| e.into_inner());
+                    let hash = content_hash(&guard, &*files, path, meta)?;
+                    meta.tag = Some(format!("sha256:{hash}"));
+                }
+            }
+            Ok(entries)
+        })
+        .await
+        .map_err(|_| FsError::GeneralFailure)
     }
 
     pub async fn entries(&self) -> FsResult<&BTreeMap<String, Meta>> {
@@ -123,6 +204,7 @@ impl Mount {
                             folder: false,
                             size: file.size.max(0) as u64,
                             mtime: file.last_modified.max(0) as u64,
+                            tag: None,
                         },
                     );
                 }
@@ -168,12 +250,22 @@ impl Target {
         if self.path.is_empty() {
             return Ok(Meta::folder());
         }
-        self.mount
+        let meta = self
+            .mount
             .entries()
             .await?
             .get(&self.path)
             .cloned()
-            .ok_or(FsError::NotFound)
+            .ok_or(FsError::NotFound)?;
+        if meta.folder {
+            return Ok(meta);
+        }
+        Ok(self
+            .mount
+            .revisions(vec![(self.path.clone(), meta)])
+            .await?
+            .remove(0)
+            .1)
     }
 
     async fn request(
@@ -204,6 +296,13 @@ impl Target {
             .uri(format!("/.fs/{name}{suffix}"))
             .extension(self.mount.account.clone())
             .header(header::ACCEPT, "application/octet-stream");
+        let condition = condition.or_else(|| {
+            self.mount
+                .if_match
+                .get()
+                .filter(|(path, _)| !folder && path == &self.path)
+                .map(|(_, value)| (header::IF_MATCH, value.clone()))
+        });
         if let Some((key, value)) = condition {
             req = req.header(key, value);
         }
@@ -218,7 +317,11 @@ impl Target {
         match res.status() {
             status if status.is_success() => Ok(res),
             StatusCode::NOT_FOUND => Err(FsError::NotFound),
-            StatusCode::CONFLICT | StatusCode::PRECONDITION_FAILED => Err(FsError::Exists),
+            StatusCode::PRECONDITION_FAILED => {
+                self.mount.stale.store(true, Ordering::Release);
+                Err(FsError::Exists)
+            }
+            StatusCode::CONFLICT => Err(FsError::Exists),
             StatusCode::PAYLOAD_TOO_LARGE => Err(FsError::TooLarge),
             status if status.is_client_error() => Err(FsError::Forbidden),
             _ => Err(FsError::GeneralFailure),
@@ -230,7 +333,7 @@ impl Target {
         if stat.is_dir() {
             return Err(FsError::Forbidden);
         }
-        if stat.len() > MAX_BYTES as u64 {
+        if stat.len() > max_bytes() as u64 {
             return Err(FsError::TooLarge);
         }
         let res = self.request(Method::GET, false, Bytes::new(), None).await?;
@@ -240,7 +343,7 @@ impl Target {
             .get(CONTENT_REVISION_HEADER)
             .cloned()
             .ok_or(FsError::GeneralFailure)?;
-        let bytes = to_bytes(res.into_body(), MAX_BYTES)
+        let bytes = to_bytes(res.into_body(), max_bytes())
             .await
             .map_err(|_| FsError::TooLarge)?;
         Ok((bytes, meta, revision))

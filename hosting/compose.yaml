@@ -1,0 +1,40 @@
+name: yhwh-cloud
+services:
+  boxes:
+    image: ${YHWH_IMAGE:-yhwh-cloud:local}
+    restart: unless-stopped
+    networks: [private]
+    environment:
+      YHWH_WEBDAV: "1"
+      YHWH_DAV_MAX_MIB: "128"
+      YHWH_IMMUTABLE_MEDIA: "1"
+      SB_UPDATE_CHECK: "0"
+    volumes:
+      - ./data:/data
+    entrypoint:
+      - /sbin/tini
+      - --
+      - /bin/sh
+      - -ec
+      - test -s /data/users.json && test -s /data/spaces.json && exec /docker-entrypoint.sh
+    healthcheck:
+      interval: 15s
+      start_period: 5s
+  gateway:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to your hostname}
+    networks: [private, default]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      boxes:
+        condition: service_healthy
+networks:
+  private:
+    internal: true
+volumes:
+  certificates:

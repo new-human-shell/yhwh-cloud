@@ -1593,6 +1593,23 @@ export class Client implements ClientCore {
     return this.toolingPayload;
   }
 
+  private boxEditorSizeOverride?: number;
+
+  get boxEditorSize() {
+    return (
+      this.boxEditorSizeOverride ??
+      (this.spaceTheme.active?.page === "Library/Std/Themes/Everforest Dark"
+        ? 18
+        : undefined)
+    );
+  }
+
+  setBoxEditorSize(size?: number) {
+    if (this.boxEditorSizeOverride === size) return;
+    this.boxEditorSizeOverride = size;
+    this.applySpaceFonts();
+  }
+
   /**
    * Waits for the config: before it, the cached fonts are a better guess
    * than the defaults. Library fonts are only known from tooling; without
@@ -1603,7 +1620,9 @@ export class Client implements ClientCore {
     try {
       applyFonts(this.config.get("fonts", {}), {
         indexReady: this.tooling !== undefined,
-        themeFonts: this.spaceTheme.active?.fonts,
+        themeFonts: this.boxEditorSize
+          ? { ...this.spaceTheme.active?.fonts, editorSize: this.boxEditorSize }
+          : this.spaceTheme.active?.fonts,
         // A previewed theme's suggested fonts must not be the next boot's
         cache: !this.spaceTheme.previewing,
       });

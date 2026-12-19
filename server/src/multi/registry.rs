@@ -181,6 +181,7 @@ mod tests {
             prefix,
             space_prefixes: Default::default(),
             status: InstanceStatus::Running,
+            fs_guard: Default::default(),
             router: None,
             access_policy: Arc::new(crate::multi::policy::SpaceAccessPolicy::new(
                 id.into(),

@@ -372,6 +372,10 @@ pub fn build_router(state: Arc<ServerState>) -> Router {
     let protected = Router::new()
         .route("/.config", get(control::handle_config))
         .route(
+            "/.yhwh",
+            get(crate::handlers::box_appearance::get_appearance),
+        )
+        .route(
             "/.tooling",
             get(tooling::handle_tooling).layer(CompressionLayer::new()),
         )

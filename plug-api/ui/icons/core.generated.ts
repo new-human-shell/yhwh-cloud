@@ -45,6 +45,16 @@ export const CORE_ICONS: IconData = {
         },
       ],
     ],
+    box: [
+      [
+        "path",
+        {
+          d: "M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z",
+        },
+      ],
+      ["path", { d: "m3.3 7 8.7 5 8.7-5" }],
+      ["path", { d: "M12 22V12" }],
+    ],
     calendar: [
       ["path", { d: "M8 2v3" }],
       ["path", { d: "M16 2v3" }],
@@ -91,6 +101,20 @@ export const CORE_ICONS: IconData = {
     clock: [
       ["circle", { cx: "12", cy: "12", r: "10" }],
       ["path", { d: "M12 6v6l4 2" }],
+    ],
+    cloud: [
+      ["path", { d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" }],
+    ],
+    "cloud-off": [
+      [
+        "path",
+        { d: "M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057" },
+      ],
+      [
+        "path",
+        { d: "M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78" },
+      ],
+      ["path", { d: "m2 2 20 20" }],
     ],
     code: [
       ["path", { d: "m16 18 6-6-6-6" }],
@@ -159,6 +183,11 @@ export const CORE_ICONS: IconData = {
           d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
         },
       ],
+    ],
+    ellipsis: [
+      ["circle", { cx: "12", cy: "12", r: "1" }],
+      ["circle", { cx: "19", cy: "12", r: "1" }],
+      ["circle", { cx: "5", cy: "12", r: "1" }],
     ],
     "ellipsis-vertical": [
       ["circle", { cx: "12", cy: "12", r: "1" }],
@@ -264,6 +293,11 @@ export const CORE_ICONS: IconData = {
       ["circle", { cx: "18", cy: "6", r: "3" }],
       ["circle", { cx: "6", cy: "18", r: "3" }],
     ],
+    globe: [
+      ["circle", { cx: "12", cy: "12", r: "10" }],
+      ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" }],
+      ["path", { d: "M2 12h20" }],
+    ],
     "grid-3x3": [
       ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
       ["path", { d: "M3 9h18" }],
@@ -281,6 +315,11 @@ export const CORE_ICONS: IconData = {
       ["path", { d: "M18 20V4" }],
       ["path", { d: "M6 12H18" }],
       ["path", { d: "M6 20V4" }],
+    ],
+    "rotate-ccw-clock": [
+      ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }],
+      ["path", { d: "M3 3v5h5" }],
+      ["path", { d: "M12 7v5l4 2" }],
     ],
     house: [
       ["path", { d: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" }],
@@ -451,6 +490,14 @@ export const CORE_ICONS: IconData = {
     plus: [
       ["path", { d: "M5 12h14" }],
       ["path", { d: "M12 5v14" }],
+    ],
+    puzzle: [
+      [
+        "path",
+        {
+          d: "M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z",
+        },
+      ],
     ],
     quote: [
       [
@@ -814,6 +861,7 @@ export const CORE_ICONS: IconData = {
     edit: "square-pen",
     "edit-3": "pen-line",
     heading: "letter-h",
+    history: "rotate-ccw-clock",
     "indent-decrease": "list-indent-decrease",
     "indent-increase": "list-indent-increase",
     rows: "rows-2",
@@ -837,6 +885,7 @@ export const CORE_ICONS: IconData = {
     "layers-3": "layers",
     layout: "panels-top-left",
     "minus-square": "square-minus",
+    "more-horizontal": "ellipsis",
     "more-vertical": "ellipsis-vertical",
     outdent: "list-indent-decrease",
     "pen-box": "square-pen",

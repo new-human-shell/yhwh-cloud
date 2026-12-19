@@ -1,0 +1,10 @@
+{$DOMAIN} {
+	header Strict-Transport-Security "max-age=2592000"
+	@capability path */.proxy/* */.shell */.runtime/*
+	respond @capability 403
+	redir / /docs/ 302
+	redir /home /.dashboard 302
+	@browser not path /dav/*
+	encode @browser zstd gzip
+	reverse_proxy boxes:3000
+}

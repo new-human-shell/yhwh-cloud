@@ -1,0 +1,56 @@
+{
+  "name": "yhwh-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "description": "Write locally and sync your boxes over WebDAV.",
+  "author": "New Human Shell",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "package": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.newhumanshell.cloud",
+    "productName": "YHWH Cloud",
+    "artifactName": "YHWH-Cloud-${version}-${arch}.${ext}",
+    "files": [
+      "*.cjs",
+      "!start.cjs",
+      {
+        "from": "../dist/box",
+        "to": "box"
+      },
+      {
+        "from": "../client/images",
+        "to": "icons",
+        "filter": [
+          "logo-dock.png"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "../dist/desktop"
+    },
+    "icon": "../client/images/logo-dock.png",
+    "linux": {
+      "target": "AppImage",
+      "category": "Office",
+      "executableName": "yhwh-cloud-desktop",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": "portable"
+    }
+  },
+  "desktopName": "yhwh-cloud-desktop.desktop"
+}

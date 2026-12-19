@@ -315,6 +315,7 @@ export type ServiceWorkerSourceMessage =
       type: "log";
       entry: WorkerLogEntry;
     }
+  | { type: "sync-busy"; busy: boolean }
   | {
       type: "sync-status";
       status: Omit<SyncStatus, "snapshot">;

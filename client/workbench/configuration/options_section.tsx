@@ -45,6 +45,7 @@ export function OptionsSection(props: {
   client: Client;
   model: ConfigurationModel;
   categories: ReturnType<typeof visibleCategories>;
+  hideHeader?: boolean;
   /** Whether the Configuration tab is the one on screen. */
   showing: boolean;
 }) {
@@ -63,7 +64,7 @@ export function OptionsSection(props: {
           data-category={name}
           aria-label={name}
         >
-          <div className="sb-wb-cfg-head">
+          <div className="sb-wb-cfg-head" hidden={props.hideHeader}>
             <h3 className="sb-wb-cfg-title">{name}</h3>
             {model.source?.categories[name]?.description && (
               <span className="sb-wb-muted">

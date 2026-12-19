@@ -3,14 +3,14 @@
 :where(html:not([data-sb-scheme]), html[data-sb-theme="Library/Std/Themes/Everforest Dark"]) {
   @include dark.dark-palette;
   color-scheme: dark;
-  --root-background-color: #2d353b;
+  --root-background-color: #2f383e;
   --root-color: #d3c6aa;
-  --panel-background-color: #272e33;
-  --top-background-color: #232a2e;
-  --modal-background-color: #2d353b;
-  --ui-surface-border-color: #3d484d;
+  --panel-background-color: #272f34;
+  --top-background-color: #22282c;
+  --modal-background-color: #2f383e;
+  --ui-surface-border-color: #404c51;
   --ui-accent-color: #a7c080;
-  --ui-accent-contrast-color: #232a2e;
+  --ui-accent-contrast-color: #22282c;
   --ui-accent-text-color: #a7c080;
   --subtle-color: #9da9a0;
   --subtle-background-color: #343f44;
@@ -19,6 +19,7 @@
   --link-missing-color: #e69875;
   --meta-color: #859289;
   --meta-subtle-color: #7a8478;
+  --editor-width: 760px;
   --editor-code-color: #83c092;
   --editor-code-number-color: #d699b6;
   --editor-code-variable-color: #7fbbb3;

@@ -4,7 +4,7 @@ use std::io::{Cursor, Seek, SeekFrom};
 use bytes::{Buf, BufMut, Bytes};
 use dav_server::fs::{DavFile, DavMetaData, FsError, FsFuture, FsResult, OpenOptions};
 
-use super::{Meta, Target, MAX_BYTES};
+use super::{max_bytes, Meta, Target};
 
 enum File {
     Read(Cursor<Bytes>, Meta),
@@ -20,7 +20,7 @@ impl fmt::Debug for File {
 pub(super) async fn open(target: Target, options: OpenOptions) -> FsResult<Box<dyn DavFile>> {
     if options.read && !options.write {
         let (data, meta) = target.read().await?;
-        if data.len() > MAX_BYTES {
+        if data.len() > max_bytes() {
             return Err(FsError::TooLarge);
         }
         return Ok(Box::new(File::Read(Cursor::new(data), meta)));
@@ -28,7 +28,7 @@ pub(super) async fn open(target: Target, options: OpenOptions) -> FsResult<Box<d
     if !options.write || options.append || options.read {
         return Err(FsError::NotImplemented);
     }
-    if options.size.is_some_and(|len| len > MAX_BYTES as u64) {
+    if options.size.is_some_and(|len| len > max_bytes() as u64) {
         return Err(FsError::TooLarge);
     }
     match target.stat().await {
@@ -89,7 +89,7 @@ impl DavFile for File {
             let Self::Put(_, _, data) = self else {
                 return Err(FsError::Forbidden);
             };
-            if buf.remaining() > MAX_BYTES - data.len() {
+            if buf.remaining() > max_bytes() - data.len() {
                 return Err(FsError::TooLarge);
             }
             data.put(buf);

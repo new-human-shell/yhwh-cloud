@@ -5,7 +5,7 @@ import android.net.Uri;
 
 /** Resume inside the service worker's scope even when the server is unreachable. */
 final class Notebook {
-    static final String HOME = "https://asciitomouth.com/";
+    static final String HOME = "https://yhwhs.cloud/";
     private final SharedPreferences preferences;
 
     Notebook(SharedPreferences preferences) {

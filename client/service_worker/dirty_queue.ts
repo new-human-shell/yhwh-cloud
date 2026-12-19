@@ -143,6 +143,10 @@ export class DirtyQueue {
   private fullScan = false;
   private waiter?: () => void;
 
+  get hasWork(): boolean {
+    return this.fullScan || this.pending.size > 0;
+  }
+
   mark(path: string, origin: SyncOrigin) {
     const existing = this.pending.get(path);
     if (existing === undefined) {

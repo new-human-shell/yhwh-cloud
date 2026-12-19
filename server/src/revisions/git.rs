@@ -505,6 +505,11 @@ pub fn check(repo: &Path, args: &[&str], false_code: i32) -> Result<bool, String
 pub(crate) fn show_blob(repo: &Path, rev: &str, rel: &str) -> Result<Option<Vec<u8>>, String> {
     let spec = format!("{rev}:{rel}");
     match run_bytes(repo, &["show", &spec], &[]) {
+        Ok(bytes) if repo.join(".git/info/attributes").is_file() => {
+            silverbullet_server_common::space::media::history(repo, rel, bytes)
+                .map(Some)
+                .map_err(|e| format!("Git LFS history unavailable: {e}"))
+        }
         Ok(bytes) => Ok(Some(bytes)),
         Err(e)
             if e.contains("does not exist")

@@ -160,6 +160,29 @@ impl RevisionStore {
         &self.feed_digests
     }
 
+    /// Only opt in on a dedicated, server-owned box. Keep the LFS settings
+    /// local to its repository and leave user hooks and attributes alone.
+    pub(crate) fn enable_immutable_media(&self) -> Result<(), String> {
+        use silverbullet_server_common::space::media;
+        let repo = self.root();
+        if !cfg!(unix) || !self.auto_commit_allowed() || !repo.join(".git").is_dir() {
+            return Err("Immutable media requires a dedicated managed Git box on Unix".into());
+        }
+        let info = repo.join(".git/info");
+        std::fs::create_dir_all(&info).map_err(|e| e.to_string())?;
+        let file = info.join("attributes");
+        let rules = format!("# YHWH Cloud immutable media\n{}", media::attributes());
+        if file.exists() && std::fs::read_to_string(&file).map_err(|e| e.to_string())? != rules {
+            return Err("Refusing to overwrite custom .git/info/attributes".into());
+        }
+        git::run(repo, &["lfs", "install", "--local", "--skip-repo"], &[])
+            .map_err(|e| format!("Cannot configure Git LFS for immutable media: {e}"))?;
+        if !file.exists() {
+            std::fs::write(&file, rules).map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
     pub fn mode(&self) -> RevisionsMode {
         self.mode
     }

@@ -16,7 +16,7 @@
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS base
 
 # Remove stock accounts so arbitrary PUID/PGID values cannot collide.
-RUN apk add --no-cache git curl bash tini openssh-client \
+RUN apk add --no-cache git git-lfs curl bash tini openssh-client \
     && echo "" > /etc/group && echo "root:x:0:0:root:/root:/bin/sh" > /etc/passwd
 
 # SB_FOLDER is deliberately unset: the entrypoint resolves it to /data, or the legacy /space.

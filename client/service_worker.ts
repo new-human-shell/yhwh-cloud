@@ -435,6 +435,9 @@ self.addEventListener("message", async (event: any) => {
           },
         });
         syncEngine.on({
+          busyChanged: (busy) => {
+            broadcastMessage({ type: "sync-busy", busy });
+          },
           syncProgress: (status) => {
             broadcastMessage({
               type: "sync-status",

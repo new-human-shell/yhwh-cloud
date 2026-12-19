@@ -186,6 +186,8 @@ pub enum InstanceStatus {
 /// A materialized space: its config plus a ready-to-mount router (or `None`
 /// when the build errored).
 pub struct SpaceInstance {
+    /// Share the application's revision cache with WebDAV directory listings.
+    pub(super) fs_guard: Arc<crate::fs_guard::FsGuard>,
     pub id: String,
     pub config: SpaceConfig,
     pub prefix: String,
@@ -324,6 +326,7 @@ pub fn build_instance(id: &str, config: &SpaceConfig, deps: &InstanceDeps) -> Sp
                 prefix,
                 space_prefixes: state.space_prefixes.clone(),
                 status: InstanceStatus::Running,
+                fs_guard: state.fs_guard.clone(),
                 access_policy,
                 runtime_authorizer: state.authorizer.clone(),
                 revisions: state.revisions.clone(),
@@ -346,6 +349,7 @@ pub fn build_instance(id: &str, config: &SpaceConfig, deps: &InstanceDeps) -> Sp
                 config: config.clone(),
                 prefix,
                 status: InstanceStatus::Errored(reason),
+                fs_guard: Default::default(),
                 space_prefixes: Default::default(),
                 router: None,
                 access_policy,
@@ -423,12 +427,34 @@ fn try_build_parts(
     // An in-memory server writes nothing, not even a case probe. Read-only
     // spaces on a data root keep the write probe and watcher they always had.
     let only_read = root.is_none();
-    let disk = if only_read {
+    let mut disk = if only_read {
         DiskSpacePrimitives::for_reading(&folder_str, &config.space_ignore)
     } else {
         DiskSpacePrimitives::new(&folder_str, &config.space_ignore)
     }
     .map_err(|e| format!("failed to open space folder {folder_str}: {e}"))?;
+    // Revisions write into the space folder, which an in-memory server never does.
+    let store = root.and_then(|root| {
+        crate::revisions::RevisionStore::open(&folder, config.revisions).filter(|store| {
+            !store
+                .repo_root()
+                .and_then(|repo| repo.canonicalize().ok())
+                .zip(root.canonicalize().ok())
+                .is_some_and(|(repo, root)| root.starts_with(repo))
+        })
+    });
+    if std::env::var("YHWH_IMMUTABLE_MEDIA").as_deref() == Ok("1")
+        && !config.read_only
+        && !only_read
+        && config.git_sync().mode.is_off()
+        && config.revisions == silverbullet_server_common::RevisionsMode::Managed
+    {
+        store
+            .as_ref()
+            .ok_or("Git is required for immutable media")?
+            .enable_immutable_media()?;
+        disk.enable_immutable_media();
+    }
     let search_ignore = disk.gitignore_matcher();
     let listing = Arc::new(crate::ListingCachedSpace::new(disk));
     let mut disk: Box<dyn SpacePrimitives> = Box::new(listing.clone());
@@ -643,16 +669,6 @@ fn try_build_parts(
         _ => None,
     };
     let (quiet, max_interval) = config.revisions_commit().effective();
-    // Revisions write into the space folder, which an in-memory server never does.
-    let store = root.and_then(|root| {
-        crate::revisions::RevisionStore::open(&folder, config.revisions).filter(|store| {
-            !store
-                .repo_root()
-                .and_then(|repo| repo.canonicalize().ok())
-                .zip(root.canonicalize().ok())
-                .is_some_and(|(repo, root)| root.starts_with(repo))
-        })
-    });
     let revisions_mode = if store.is_some() {
         config.revisions
     } else {

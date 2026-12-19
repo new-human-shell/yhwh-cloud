@@ -71,6 +71,7 @@ pub struct DiskSpacePrimitives {
     /// Probed once at construction. When false, every case rule below is
     /// skipped and the backend behaves exactly as it always has.
     case_insensitive: bool,
+    immutable_media: bool,
 }
 
 impl DiskSpacePrimitives {
@@ -110,6 +111,7 @@ impl DiskSpacePrimitives {
 
         Ok(Self {
             case_insensitive: detect_case_insensitive(&root),
+            immutable_media: false,
             root_path: root,
             gitignore_patterns: gitignore.to_string(),
         })
@@ -136,6 +138,11 @@ impl DiskSpacePrimitives {
         }
 
         Ok(self.root_path.join(clean))
+    }
+
+    /// Only for server-owned boxes with the Git LFS filter configured.
+    pub fn enable_immutable_media(&mut self) {
+        self.immutable_media = true;
     }
 
     pub fn is_case_insensitive(&self) -> bool {
@@ -460,6 +467,14 @@ impl SpacePrimitives for DiskSpacePrimitives {
             std::process::id()
         ));
         let write_result = (|| -> std::io::Result<()> {
+            if self.immutable_media && super::media::write(&self.root_path, path, &tmp_path, data)?
+            {
+                // A shared object keeps its mtime, even on duplicate uploads.
+                // POSIX rename of two links to the same inode is a no-op.
+                fs::rename(&tmp_path, &local_path)?;
+                let _ = fs::remove_file(&tmp_path);
+                return Ok(());
+            }
             fs::write(&tmp_path, data)?;
             if let Some(m) = meta {
                 if m.last_modified > 0 {

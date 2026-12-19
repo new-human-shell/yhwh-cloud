@@ -34,3 +34,11 @@ release:
 publish: release
 	"$(PUBLISHER)" --name yhwh-apk-cloud -- "$(APK)" "$(URL)"
 	curl -fsS --retry 4 --retry-all-errors "$(URL)" | cmp "$(APK)" -
+
+.PHONY: device-check
+device-check:
+	./gradlew assembleDebug assembleDebugAndroidTest
+	adb install -r build/outputs/apk/debug/yhwh-cloud-debug.apk
+	adb install -r build/outputs/apk/androidTest/debug/yhwh-cloud-debug-androidTest.apk
+	adb shell am instrument -w com.thedynamiclinker.yhwh.cloud.test/com.thedynamiclinker.yhwh.cloud.BridgeTest | tee build/device-check.log
+	grep -F 'WebDAV upload and download passed' build/device-check.log

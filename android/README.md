@@ -1,29 +1,39 @@
 # YHWH Cloud for Android
 
-Open [Android downloads](https://thedynamiclinker.com/yhwh/android/mobile/) and choose YHWH Cloud. Requires Android 8 or later and a current Android System WebView. The first launch shows **Server address** with `asciitomouth.com` filled in. Tap **Continue**, or enter your own trusted domain or notebook address. The app opens your server’s sign-in screen, where you use the same credentials as on the web. Open your notebook while connected and wait for **Ready offline** in the bottom bar.
+[Android downloads](https://thedynamiclinker.com/yhwh/android/mobile/) · Android 8 or later with a current System WebView.
 
-Reopening the app starts at the last notebook, including offline. WebView keeps a local copy through the editor’s service worker and IndexedDB. Changes sync back to the Markdown directory when the server is reachable again. Let sync finish before signing out, uninstalling or clearing app storage.
+Open the app offline. Write in **Horeb**, the first private box, or use **Settings → Boxes → Browse** to work directly in a folder chosen in Android Files. For a folder you can also open in YHWH Mobile, choose a dedicated local subfolder under Documents. Android removes private boxes on uninstall or when you clear app data. A folder chosen in Android Files remains yours.
 
-Tap the server name at the top to switch servers, or long-press the app icon and select **Choose server**. Tap **Account** to open your server’s profile and sign-in controls. Dismiss the keyboard to show the bar. Updates keep the current server, login cookies and offline data.
+**Settings → Sync** connects the current box to a single WebDAV folder. Enter the full address such as `https://yhwhs.cloud/dav/main/`, username and password. Choose **Connect and sync** only when you want every visible file in that folder to sync both ways, including later deletions. Use a separate box for each cloud. Tap the tiny icon at bottom right for status. The app syncs during use and on reopening. For connected boxes, Android also schedules a network job about every 15 minutes when the editor is closed. Battery settings, Doze and network availability can delay it. Force-stopping the app suspends jobs until you reopen it. Conflicting edits produce a second file. Deletions received from the server move files into `.yhwh/trash/`.
 
-A bare domain uses HTTPS. Include the notebook path if you have one. To work with a desktop directory over USB, run these from the checkout on the computer after building the server and connecting your Android device with USB debugging enabled.
+Place local CSS in `.obsidian/snippets/` or `.yhwh/snippets/`. Files with the same name in `.yhwh/snippets/` override the Obsidian originals. Reopen the box to read changes. These hidden folders never upload to WebDAV.
 
-    adb reverse tcp:4545 tcp:4545
-    ./yhwh-cloud --no-browser ~/YHWH
+**Box settings** edits the box’s `.yhwh/settings`. **Global settings** edits `.config/yhwh-cloud/settings` under the Android app’s private files directory. Device-specific credentials are encrypted using Android Keystore and stay outside the boxes. The sync history stays in local WebView storage. The file editor, network transfers and remote website use separate paths so a slow server cannot delay local typing or saving.
 
-Paste the printed loopback URL, including the notebook path, in **Server address**. Reconnect the same way to sync after disconnecting. Only localhost and 127.0.0.1 accept plain HTTP.
+## Open the remote copy
 
-Files you explicitly export go to a location you choose in the system picker. Android opens external web, email and telephone links in their associated apps.
+Use **Settings → Sync → Web editor → Open** or long-press the app icon and select **Choose server**. The chooser defaults to `yhwhs.cloud`. Previous websites, cookies and cached notebooks survive an upgrade. Sign in through the server’s normal login page. This view uses its own WebView without access to the local box bridge. On upgrades, let pending changes in the old web editor sync before linking the corresponding local box.
+
+For local development use `adb reverse tcp:4545 tcp:4545` and the server's loopback address. Only localhost and 127.0.0.1 accept plain HTTP.
 
 ## Build
 
-Run from this directory with JDK 17, Android SDK platform 36, build tools 36.0.0 and ANDROID_HOME set to the SDK. On NixOS, enter `nix-shell` here first.
+Run `npm ci` in the repository root first. Gradle runs `make box-ui` to bundle the same local editor as desktop. Use Node 24, GNU Make, JDK 17, SDK platform 36 and build tools 36.0.0. Set ANDROID_HOME to the SDK or enter `nix-shell` in this directory on NixOS.
 
     make
     make check
     adb install -r build/outputs/apk/debug/yhwh-cloud-debug.apk
 
-Use a disposable emulator to test. Check that a clean install opens the address picker, **Continue** opens the server’s sign-in page, the keyboard leaves the active line visible, Back returns to the last note and Android’s document picker handles attachments. Test a cold launch after removing the reverse port with `adb reverse --remove tcp:4545`. Edit a note and close and reopen the app while disconnected. Restore the port and confirm the text arrives on disk.
+On a disposable emulator, run `make device-check` for a native round trip through a loopback server. It installs the debug APK, creates a test box, verifies local reopening, then uploads and downloads a file. To exercise the UI, write while offline, relaunch without a connection and verify the note. Connect to a test box, remove the reverse port, change the note and reopen. Restore the port and compare both copies on disk.
+
+For a scheduled sync test, reverse TCP port 4548 to a disposable host running a WebDAV test account `demo` with password `testing` and folder `/dav/main/`. After `make device-check` run the following on that emulator. The first command creates a fresh test box with `a b.md` and connects it to the test server. The second requests an immediate scheduled pass. Check that the note arrives on disk and files from the server appear in the new test box.
+
+    adb reverse tcp:4548 tcp:4548
+    id=com.thedynamiclinker.yhwh.cloud
+    adb shell am instrument -w -e job true $id.test/$id.BridgeTest
+    adb shell cmd jobscheduler run -f $id 2450
+    adb shell run-as $id ls -R files/Boxes
+    adb reverse --remove tcp:4548
 
 ## Release
 

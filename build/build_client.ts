@@ -168,6 +168,9 @@ async function copyAssets(dist: string) {
   await mkdir(dist, { recursive: true });
   await writeIconAssets(dist);
   await cp("client/fonts", dist, { recursive: true });
+  for (const file of ["Phoenician.ttf", "OFL.txt"]) {
+    await cp(`box/fonts/${file}`, `${dist}/${file}`);
+  }
   await cp("client/html", dist, { recursive: true });
   await cp("client/images/favicon-96x96.png", `${dist}/favicon-96x96.png`);
   await cp("client/images/favicon.svg", `${dist}/favicon.svg`);

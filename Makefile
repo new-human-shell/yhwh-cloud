@@ -188,3 +188,20 @@ edit-docs: build-rs
 	@printf '{}\n' > $(EDIT_DOCS_ROOT)/users.json
 	@chmod 600 $(EDIT_DOCS_ROOT)/spaces.json $(EDIT_DOCS_ROOT)/users.json
 	SB_DISABLE_SERVICE_WORKER=1 ./target/release/silverbullet -p 3001 $(EDIT_DOCS_ROOT)
+
+.PHONY: box-ui test-box
+box-ui: box/node_modules/.installed
+	node box/build.mjs
+
+box/node_modules/.installed: box/package-lock.json
+	npm ci --prefix box --no-audit --no-fund
+	@touch $@
+
+test-box: box-ui
+	node --test box/*.test.mjs
+
+-include desktop/desktop.mk
+
+.PHONY: test-box-ui
+test-box-ui: box-ui
+	node scripts/test-box-ui.mjs

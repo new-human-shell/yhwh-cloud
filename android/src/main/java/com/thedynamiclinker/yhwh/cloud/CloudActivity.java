@@ -112,7 +112,7 @@ public final class CloudActivity extends Activity {
     private void back() {
         if (chooser.getVisibility() == View.VISIBLE && knownServer()) cancelSelection();
         else if (web.canGoBack()) web.goBack();
-        else moveTaskToBack(true);
+        else finish();
     }
 
     @Override

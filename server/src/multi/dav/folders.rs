@@ -58,6 +58,32 @@ impl Directories {
         })
     }
 
+    pub fn stale(&self) -> bool {
+        self.0
+            .values()
+            .any(|mount| mount.stale.load(std::sync::atomic::Ordering::Acquire))
+    }
+
+    pub async fn protect(&self, path: &DavPath) -> Result<(), StatusCode> {
+        let target = self
+            .target(path)
+            .map_err(|_| StatusCode::PRECONDITION_FAILED)?;
+        let etag = target
+            .stat()
+            .await
+            .ok()
+            .and_then(|meta| meta.etag())
+            .ok_or(StatusCode::PRECONDITION_FAILED)?;
+        let value = format!("\"{etag}\"")
+            .parse()
+            .map_err(|_| StatusCode::PRECONDITION_FAILED)?;
+        target
+            .mount
+            .if_match
+            .set((target.path, value))
+            .map_err(|_| StatusCode::PRECONDITION_FAILED)
+    }
+
     pub fn writable(&self, path: &DavPath) -> bool {
         self.target(path).is_ok_and(|target| target.writable())
     }
@@ -141,11 +167,19 @@ impl DavFileSystem for Directories {
                 if !dir.stat().await?.is_dir() {
                     return Err(FsError::NotFound);
                 }
-                for (name, meta) in dir.mount.entries().await? {
-                    let (parent, leaf) = name.rsplit_once('/').unwrap_or(("", name));
-                    if parent == dir.path {
-                        entries.push(Entry(leaf.to_owned(), meta.clone()));
-                    }
+                let children = dir
+                    .mount
+                    .entries()
+                    .await?
+                    .iter()
+                    .filter(|(name, _)| {
+                        name.rsplit_once('/').map_or("", |(parent, _)| parent) == dir.path
+                    })
+                    .map(|(name, meta)| (name.clone(), meta.clone()))
+                    .collect();
+                for (name, meta) in dir.mount.revisions(children).await? {
+                    let leaf = name.rsplit('/').next().unwrap_or(&name);
+                    entries.push(Entry(leaf.to_owned(), meta));
                 }
             }
             let stream = tokio_stream::iter(

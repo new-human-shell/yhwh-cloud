@@ -22,7 +22,18 @@ use folders::Directories;
 use target::{Meta, Target};
 
 // As with /.fs, each PUT is one complete revision. Bound the in-memory file.
-const MAX_BYTES: usize = 64 * 1024 * 1024;
+fn max_bytes() -> usize {
+    static MAX: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *MAX.get_or_init(|| {
+        std::env::var("YHWH_DAV_MAX_MIB")
+            .ok()
+            .and_then(|s| s.parse::<usize>().ok())
+            .filter(|n| (1..=1024).contains(n))
+            .unwrap_or(64)
+            * 1024
+            * 1024
+    })
+}
 const PREFIX: &str = "/dav";
 
 #[derive(Clone)]
@@ -134,6 +145,11 @@ async fn serve(
     if !matches!(method, "PROPFIND" | "HEAD" | "GET") && !dirs.writable(&path) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if matches!(method, "PUT" | "DELETE") && req.headers().contains_key(header::IF_MATCH) {
+        if let Err(status) = dirs.protect(&path).await {
+            return status.into_response();
+        }
+    }
     if matches!(method, "MOVE" | "COPY") {
         if let Err(status) = dirs.check_destination(req.headers(), &origin, &path).await {
             return status.into_response();
@@ -153,7 +169,7 @@ async fn serve(
     methods.remove(DavMethod::PropPatch);
     let handler = DavHandler::builder()
         .strip_prefix(PREFIX)
-        .filesystem(Box::new(dirs))
+        .filesystem(Box::new(dirs.clone()))
         .locksystem(state.locks)
         .principal(username)
         .methods(methods)
@@ -161,6 +177,9 @@ async fn serve(
         .autoindex(false)
         .build_handler();
     let mut res = handler.handle(req).await.into_response();
+    if dirs.stale() {
+        res = StatusCode::PRECONDITION_FAILED.into_response();
+    }
     let headers = res.headers_mut();
     headers.insert(
         header::CACHE_CONTROL,

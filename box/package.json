@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "dompurify": "3.5.1",
+    "markdown-it": "15.1.1"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12"
+  }
+}

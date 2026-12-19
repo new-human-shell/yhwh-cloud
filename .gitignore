@@ -38,3 +38,6 @@ tmp
 
 # Coverage reports (npm run test:coverage:lua)
 /coverage/
+
+/hosting/data/
+/hosting/login

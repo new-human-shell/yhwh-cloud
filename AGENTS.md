@@ -10,4 +10,14 @@ Run npm ci, make build-rs, npm run check and npm test. Use android/README.md to 
 
 For hosted file access use /dav/ on the primary HTTPS origin with YHWH_WEBDAV=1. Derive the directory list from account grants and URL prefixes. Keep mutations on the application's file routes so per-user permissions, history, offline sync and search stay consistent. Never add a separate password database. Run python3 scripts/test-webdav.py with the built server and check a mounted client before publishing changes.
 
-Open Android at the server chooser on first use. Keep returning users' saved location and offline copy. Send credentials only through the selected server's normal sign-in page.
+Start installed clients in their local box. Keep Android's previous website, cookies and offline storage available through the separate Web editor. Never expose the native bridge to the remote origin. The website and DAV use the same server account. Keep device credentials out of settings.
+
+Build the shared local editor from box/ with make box-ui. Preserve Genesis for local work, Exodus for connected boxes, Samuel's box boundary and the unobtrusive lower-right sync indicator. Keep changes to the shared DAV reconciler in box/sync.mjs and refresh the YHWH Mobile copy with its Make target. Verify an offline edit after restart, multiple devices, stale writes, nested attachments, missing listings and conflicting edits. Keep network transfers off the local editor queue.
+
+Use .yhwh/settings for line-oriented box preferences. Use ~/.config/yhwh-cloud for global files and ~/.cache/yhwh-cloud for caches. Read defaults from PREFIXES and give PREFIX/etc/yhwh-cloud priority when present, mirroring writes to home in the background without symlinks. Suggest /mnt/horeb only as a dedicated folder. Leave unrelated files untouched.
+
+The default private endpoint is https://yhwhs.cloud/dav/main/. Keep /dav/docs/ separate and explicitly public through /docs/. Store no personal content or access data in Git. Keep all production Git LFS media writes atomic. Follow hosting/README.md for new installations. Never initialize an existing data directory.
+
+Keep publishing opt-in. Review selected Markdown copies before writing to a different public box. Leave links and attachments behind, strip private metadata, and show which files will be replaced. Treat every visible file under the public box as published. Keep the sample documentation editable under hosting/Documentation-box. Never link the unlisted APK page from public documentation.
+
+Read local presentation CSS in .obsidian/snippets and then .yhwh/snippets. Apply only note styles in the content pane. Keep file access restricted to regular CSS files and selected display keys. Run make test-box and make test-box-ui after changing the editor, and smoke-test the packaged app on a temporary box.

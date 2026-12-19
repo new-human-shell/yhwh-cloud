@@ -1,7 +1,7 @@
 // One pass over a complete local listing and a complete DAV listing. The caller
 // persists only successful pairs, keyed by local box, server URL and account.
-export function parseListing(xml, url) {
-  const doc = new DOMParser().parseFromString(xml, "application/xml");
+export function parseListing(xml, url, parser = new DOMParser()) {
+  const doc = parser.parseFromString(xml, "application/xml");
   const all = (node, name) =>
     Array.from(node.getElementsByTagNameNS("DAV:", name));
   const text = (node, name) => all(node, name)[0]?.textContent.trim();
@@ -196,7 +196,14 @@ export async function sync(request, state, options = {}) {
   }
   // A rename must finish copying before either side drops the original.
   if (errors.length) throw errors[0];
-  if (deletions.length > (options.maxDeletes ?? 10) && !options.confirmDeletes)
+  // A reviewer can compare the current paths and versions with the batch
+  // the user saw. Never apply a previous approval to a different batch.
+  if (
+    deletions.length &&
+    (options.reviewDeletes
+      ? !(await options.reviewDeletes(deletions))
+      : deletions.length > (options.maxDeletes ?? 10) && !options.confirmDeletes)
+  )
     throw Error("Review " + deletions.length + " deletions in Sync");
   for (const { file, etag, path, key } of deletions) {
     if (busy(path)) continue;

@@ -99,3 +99,37 @@ test("large deletion batches stop before any destructive request", async () => {
   await assert.rejects(sync(request, state, { url }), /Review 11/);
   assert.deepEqual(calls, ["list", "PROPFIND"]);
 });
+test("deletion review can reject a changed batch before any removal", async () => {
+  const file = { path: "local.md", size: 12, mtime: 1 };
+  const state = {
+    "/local.md": { ...file, etag: '"local"' },
+    "/remote.md": { etag: '"remote"' },
+  };
+  const calls = [];
+  const request = async (method, args) => {
+    if (method === "list") return [file];
+    if (args.method === "PROPFIND")
+      return { status: 207, data: encode(multistatus(root + row("remote.md", '"remote"'))) };
+    calls.push([args.method || method, args.path]);
+    return { status: 204 };
+  };
+  let batch;
+  const reviewDeletes = (items) => {
+    if (!batch) {
+      batch = items;
+      return false;
+    }
+    assert.deepEqual(items, batch);
+    return true;
+  };
+  await assert.rejects(
+    sync(request, state, { url, reviewDeletes, confirmDeletes: true }),
+    /Review 2/,
+  );
+  assert.deepEqual(calls, []);
+  assert.equal(batch[0].file, file);
+  assert.equal(batch[1].etag, '"remote"');
+  await sync(request, state, { url, reviewDeletes, maxDeletes: 0 });
+  assert.deepEqual(calls, [["remove", "local.md"], ["DELETE", "remote.md"]]);
+  assert.deepEqual(state, {});
+});

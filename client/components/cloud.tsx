@@ -241,6 +241,32 @@ export function NoteTabs({ client, path }: Props & { path?: Path }) {
   );
 }
 
+// Rendering and indexing can finish before the worker has copied the files.
+// Wait for this directory's first complete sync, including on a slow network.
+function OfflineStatus({ client }: Props) {
+  const [ready, setReady] = useState(client.fullSyncCompleted);
+  const { disableServiceWorker, ephemeralStorage } = client.bootConfig;
+  useEffect(() => {
+    if (disableServiceWorker || ephemeralStorage) return;
+    const done = () => setReady(true);
+    const event = "service-worker:space-sync-complete";
+    client.eventHook.addLocalListener(event, done);
+    if (client.fullSyncCompleted) done();
+    return () => client.eventHook.removeLocalListener(event, done);
+  }, [client, disableServiceWorker, ephemeralStorage]);
+
+  let label = "Preparing offline copy…";
+  if (ephemeralStorage) label = "Shared session";
+  else if (disableServiceWorker) label = "Offline storage unavailable";
+  else if (!client.ui.viewState.isOnline) label = "Offline";
+  else if (ready) label = "Ready offline";
+  return (
+    <span class="yc-offline" role="status">
+      {label}
+    </span>
+  );
+}
+
 export function Status({ client }: Props) {
   const { current, unsavedChanges, isOnline, isLoading } = client.ui.viewState;
   const [words, setWords] = useState(0);
@@ -262,10 +288,10 @@ export function Status({ client }: Props) {
           {words} {words === 1 ? "word" : "words"}
         </span>
       )}
-      <span>
-        {!isOnline
-          ? "Offline"
-          : isLoading
+      <OfflineStatus client={client} />
+      {isOnline && (
+        <span>
+          {isLoading
             ? "Opening…"
             : unsavedChanges
               ? "Editing…"
@@ -273,7 +299,8 @@ export function Status({ client }: Props) {
                   client.ui.viewState.uiOptions.forcedROMode
                 ? "Read only"
                 : "Markdown"}
-      </span>
+        </span>
+      )}
     </footer>
   );
 }

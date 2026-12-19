@@ -53,6 +53,7 @@ test("offline edits survive reload and are saved after reconnecting", async ({
   sbServer,
 }) => {
   await openLivePage(page, sbServer.url, "Offline notebook");
+  await expect(page.locator(".yc-offline")).toHaveText("Ready offline");
   await context.setOffline(true);
   await page.goto(`${sbServer.url}/Draft`, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".cm-content")).toContainText("Cached draft.");
@@ -63,6 +64,7 @@ test("offline edits survive reload and are saved after reconnecting", async ({
   await expect.poll(() => localContent(page, "Draft.md")).toBe(expected);
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator(".cm-content")).toContainText("Written offline.");
+  await expect(page.locator(".yc-offline")).toHaveText("Offline");
   await expect.poll(() => localContent(page, "Draft.md")).toBe(expected);
   await context.setOffline(false);
   await waitForPersistedContent(sbServer, "Draft.md", expected);
@@ -70,45 +72,33 @@ test("offline edits survive reload and are saved after reconnecting", async ({
   await expect(page.locator(".cm-content")).toContainText("Written offline.");
 });
 
-test.describe("with document syncing enabled", () => {
-  test.use({
-    spaceFiles: {
-      "index.md": "Synced media notebook",
-      "Library/Config.md": [
-        "```space-lua",
-        'config.set("sync.documents", true)',
-        "```",
-        "",
-      ].join("\n"),
-      "Audio/tone.wav": toneFile,
-    },
-  });
-
-  test("an offline document range is served from local storage", async ({
-    page,
-    context,
-    sbServer,
-  }) => {
-    await openLivePage(page, sbServer.url, "Synced media notebook");
-    await context.setOffline(true);
-    try {
-      const result = await page.evaluate(async () => {
-        const response = await fetch("/.fs/Audio/tone.wav", {
-          headers: { Range: "bytes=0-15" },
-          cache: "no-store",
-        });
-        return {
-          status: response.status,
-          contentRange: response.headers.get("Content-Range"),
-          bytes: [...new Uint8Array(await response.arrayBuffer())],
-        };
+test("an offline document range is available by default on a phone", async ({
+  page,
+  context,
+  sbServer,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLivePage(page, sbServer.url, "Offline notebook");
+  await expect(page.locator(".yc-offline")).toBeVisible();
+  await expect(page.locator(".yc-offline")).toHaveText("Ready offline");
+  await context.setOffline(true);
+  try {
+    const result = await page.evaluate(async () => {
+      const response = await fetch("/.fs/Audio/tone.wav", {
+        headers: { Range: "bytes=0-15" },
+        cache: "no-store",
       });
+      return {
+        status: response.status,
+        contentRange: response.headers.get("Content-Range"),
+        bytes: [...new Uint8Array(await response.arrayBuffer())],
+      };
+    });
 
-      expect(result.status).toBe(206);
-      expect(result.contentRange).toBe(`bytes 0-15/${toneWav.byteLength}`);
-      expect(result.bytes).toEqual([...toneWav.slice(0, 16)]);
-    } finally {
-      await context.setOffline(false);
-    }
-  });
+    expect(result.status).toBe(206);
+    expect(result.contentRange).toBe(`bytes 0-15/${toneWav.byteLength}`);
+    expect(result.bytes).toEqual([...toneWav.slice(0, 16)]);
+  } finally {
+    await context.setOffline(false);
+  }
 });

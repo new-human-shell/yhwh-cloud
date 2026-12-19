@@ -1806,7 +1806,7 @@ export class Client implements ClientCore {
           // so a single reload is enough
           void newServiceWorkerReady().then(() =>
             this.ui.flashNotification(
-              "A new version of SilverBullet client is available. Reload to update.",
+              "A new version of YHWH Cloud is available. Reload to update.",
               "warning",
               {
                 timeout: 0,

@@ -125,7 +125,13 @@
   }
 }
 @media (max-width: 900px) {
-  .yc-tabs, .yc-status { display: none; }
+  .yc-tabs { display: none; }
+  .yc-status {
+    padding: 2px 10px;
+    gap: 10px;
+    font-size: 11px;
+    strong, span:not(:first-of-type, .yc-offline) { display: none; }
+  }
   #sb-top .main .inner { font-size: 19px; }
   .yc-format { gap: 6px; scrollbar-width: none; }
   .yc-format button { padding: 9px; }

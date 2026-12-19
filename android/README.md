@@ -1,6 +1,6 @@
 # YHWH Cloud for Android
 
-Open [Android downloads](https://thedynamiclinker.com/yhwh/android/mobile/) and choose YHWH Cloud. Requires Android 8 or later and a current Android System WebView. The app opens the live editor at [asciitomouth.com](https://asciitomouth.com/). Sign in with the same account as on the web. Open your notebook while connected and let the first sync finish.
+Open [Android downloads](https://thedynamiclinker.com/yhwh/android/mobile/) and choose YHWH Cloud. Requires Android 8 or later and a current Android System WebView. The app opens the live editor at [asciitomouth.com](https://asciitomouth.com/). Sign in with the same account as on the web. Open your notebook while connected and wait for **Ready offline** in the bottom bar.
 
 Reopening the app starts at the last notebook, including offline. WebView keeps a local copy through the editor’s service worker and IndexedDB. Changes sync back to the Markdown directory when the server is reachable again. Let sync finish before signing out, uninstalling or clearing app storage.
 

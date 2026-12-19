@@ -63,7 +63,7 @@ export function FilesConnection({ username }: { username: string }) {
   return (
     <details class="yc-files-connection">
       <summary>
-        <Icon name="folder-open" size={18} />
+        <Icon name="folder" size={18} />
         Connect from Files
         <Icon name="chevron-down" size={16} />
       </summary>

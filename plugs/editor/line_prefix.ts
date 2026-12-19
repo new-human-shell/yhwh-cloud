@@ -3,7 +3,17 @@ import { lineEnd, lineStart } from "@silverbulletmd/silverbullet/lib/lines";
 const listItemPrefix = /^(\s*(?:[*+-]|\d+[.)])\s+)/;
 const taskPrefix = /^\s*(?:[*+-]|\d+[.)])\s+\[[^\]]*\]\s/;
 
-type LineResult = { from: number; to: number; insert: string; cursor: number };
+// A selection ending just before the next line's first character excludes it.
+function selectionLineEnd(text: string, from: number, to: number) {
+  return lineEnd(text, to > from && text[to - 1] === "\n" ? to - 1 : to);
+}
+
+export type LineResult = {
+  from: number;
+  to: number;
+  insert: string;
+  cursor: number;
+};
 
 /**
  * Rewrites the lines touched by `[from, to]`. `rewrite(line)` returns null to
@@ -23,7 +33,7 @@ function mapTouchedLines(
   ) => { at: number; remove: number; insert: string } | null,
 ): LineResult | null {
   const start = lineStart(text, from);
-  const end = lineEnd(text, to);
+  const end = selectionLineEnd(text, from, to);
   const original = text.slice(start, end).split("\n");
   let changed = false;
   let offset = start;
@@ -72,23 +82,62 @@ export function taskifyLines(
   });
 }
 
-/**
- * Prefixes every line touched by `[from, to]` with `* `, after its
- * indentation. Blank lines inside a multi-line range are left alone. A
- * collapsed cursor moves along with its line's text, so on an empty line it
- * ends up after the bullet, ready to type.
- */
+/** Toggle one kind of list, replacing the other kind's marker in place.
+ * Keep the indentation, quote depth and task state. Each nested level has
+ * its own count, so a parent continues where it left off. */
 export function listifyLines(
   text: string,
   from: number,
   to: number,
+  ordered = false,
 ): { from: number; to: number; insert: string; cursor?: number } {
-  const result = mapTouchedLines(text, from, to, from, (line) => ({
-    at: line.match(/^\s*/)![0].length,
-    remove: 0,
-    insert: "* ",
-  }))!;
-  return { ...result, cursor: from === to ? result.cursor : undefined };
+  const start = lineStart(text, from);
+  const end = selectionLineEnd(text, from, to);
+  const prefix = /^(\s*(?:>\s*)*)((?:[*+-]|\d+[.)])\s+)?/;
+  const lines = text.slice(start, end).split("\n");
+  const removeMarkers = lines.every((line) => {
+    if (lines.length > 1 && !line.trim()) return true;
+    const marker = prefix.exec(line)![2];
+    return !!marker && /^\d/.test(marker) === ordered;
+  });
+  const counts = new Map<number, number>();
+  const result = mapTouchedLines(text, from, to, from, (line) => {
+    const [, indent, marker = ""] = line.match(prefix)!;
+    const at = indent.length;
+    let insert = "";
+    if (!removeMarkers) {
+      if (ordered) {
+        for (const depth of counts.keys()) {
+          if (depth > at) counts.delete(depth);
+        }
+        const next = (counts.get(at) ?? 0) + 1;
+        counts.set(at, next);
+        insert = `${next}. `;
+      } else insert = "* ";
+    }
+    return { at, remove: marker.length, insert };
+  });
+  // All-blank multi-line selections don't need an edit.
+  return result
+    ? { ...result, cursor: from === to ? result.cursor : undefined }
+    : { from: start, to: end, insert: text.slice(start, end) };
+}
+
+export function quoteLines(text: string, from: number, to: number) {
+  const start = lineStart(text, from);
+  const end = selectionLineEnd(text, from, to);
+  const removeMarkers = text
+    .slice(start, end)
+    .split("\n")
+    .every((line) => !line.trim() || /^\s*>/.test(line));
+  return mapTouchedLines(text, from, to, from, (line) => {
+    const [, indent, marker] = /^(\s*)(> ?)?/.exec(line)!;
+    return {
+      at: indent.length,
+      remove: removeMarkers && marker ? marker.length : 0,
+      insert: removeMarkers && marker ? "" : "> ",
+    };
+  });
 }
 
 // Indentation and quote markers, then an ATX heading marker (a `#tag` is text)

@@ -1,8 +1,8 @@
-import { editor, mq, space, sync } from "@silverbulletmd/silverbullet/syscalls";
 import {
   BOOT_MARKER,
   CONFIG_PAGE_NAME,
 } from "@silverbulletmd/silverbullet/lib/library_pages";
+import { editor, mq, space, sync } from "@silverbulletmd/silverbullet/syscalls";
 import { notFoundError } from "../../plug-api/constants.ts";
 import { CONFIG_BLOCK } from "./config_block.ts";
 import { applyManagedChanges, type ManagedChanges } from "./managed_edit.ts";
@@ -13,7 +13,7 @@ export const CONFIG_PAGE = CONFIG_PAGE_NAME;
 /** The config page's file. */
 export const CONFIG_PATH = `${CONFIG_PAGE}.md`;
 
-const CONFIG_TEMPLATE = `This page holds configuration for your SilverBullet space. See [[^Library/Std/Config]] for all options and defaults.
+const CONFIG_TEMPLATE = `This page holds configuration for your YHWH Cloud directory. See [[^Library/Std/Config]] for all options and defaults.
 
 Run \${widgets.commandButton "System: Reload"} to reload.
 
@@ -26,8 +26,8 @@ ${BOOT_MARKER}
 -- config.set("shortWikiLinks", false)
 \`\`\`
 
-## Managed by the Workbench
-The block below is maintained by the \${widgets.commandButton("Configuration", "Configuration: Open")} tab of the Workbench. Prefer editing it there, although simple hand edits should survive.
+## Settings
+Open \${widgets.commandButton("Settings", "Configuration: Open")} to change the options below. Keep your own Lua in the block above.
 
 \`\`\`space-lua
 ${CONFIG_BLOCK.header}

@@ -107,7 +107,7 @@ type NavEntry = {
 };
 
 const CORE_NAV: NavEntry[] = [
-  { id: "spaces", label: "Spaces", path: "/", order: 10, admin: false },
+  { id: "spaces", label: "Directories", path: "/", order: 10, admin: false },
   { id: "users", label: "Users", path: "/users", order: 20, admin: true },
   {
     id: "profile",

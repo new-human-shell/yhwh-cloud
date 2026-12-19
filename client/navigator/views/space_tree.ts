@@ -349,8 +349,8 @@ async function newPageUnder(obj: TreeObj): Promise<void> {
 
 export const spaceTreeView: BuiltinView<TreeObj> = {
   meta: baseMeta({
-    title: "Space",
-    label: "Open",
+    title: "Files",
+    label: "Files",
     dock: "lhs",
     supportedDocks: ["lhs", "rhs", "bhs", "modal"],
     mode: "tree",

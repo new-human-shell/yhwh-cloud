@@ -24,10 +24,11 @@ type RowDeps = { client: Client; model: ConfigurationModel; name: string };
 export function KeyBindingsSection(props: {
   client: Client;
   model: ConfigurationModel;
-  phrase: string;
+  names: string[];
   showing: boolean;
+  onClose?: () => void;
 }) {
-  const { client, model, showing } = props;
+  const { client, model, showing, names } = props;
   const [recording, setRecording] = useState<Recording | null>(null);
   const isMac = model.source?.isMac ?? false;
   const container = useRef<HTMLDivElement>(null);
@@ -81,11 +82,6 @@ export function KeyBindingsSection(props: {
     },
   });
 
-  const q = props.phrase.toLowerCase().trim();
-  const names = Object.values(model.source?.commands ?? {})
-    .filter((c) => !c.hide && (!q || c.name.toLowerCase().includes(q)))
-    .map((c) => c.name)
-    .sort();
   if (names.length === 0) {
     return <BlockNote>No commands match.</BlockNote>;
   }
@@ -95,6 +91,7 @@ export function KeyBindingsSection(props: {
       {names.map((name) => (
         <BindingRow
           key={name}
+          onClose={props.onClose}
           rowRef={recording?.name === name ? recordingRow : undefined}
           client={client}
           model={model}
@@ -117,6 +114,7 @@ function BindingRow(props: {
   writable: boolean;
   recording: Recording | null;
   record: (slot: number) => void;
+  onClose?: () => void;
   rowRef?: { current: HTMLDivElement | null };
 }) {
   const { client, model, name, writable, recording, record, rowRef } = props;
@@ -157,6 +155,7 @@ function BindingRow(props: {
       label: "Run command",
       icon: "open",
       run: async ({ client, name }) => {
+        props.onClose?.();
         await client.runCommandByName(name);
       },
     },

@@ -291,6 +291,25 @@ export const customEnterCommand: StateCommand = ({ state, dispatch }) => {
     }
     const pos = range.from,
       line = doc.lineAt(pos);
+    // Finish a new fence as one edit. Use the parsed opening mark so
+    // closing fences, existing blocks and examples in code stay untouched.
+    if (pos === line.to && tree && /^[ >]*(?:`{3,}|~{3,})/.test(line.text)) {
+      let block: SyntaxNode | null = tree.resolveInner(pos, -1);
+      while (block && block.name !== "FencedCode") block = block.parent;
+      const marks = block?.getChildren("CodeMark");
+      if (marks?.length === 1 && marks[0].from >= line.from) {
+        const mark = marks[0];
+        const prefix = doc.sliceString(line.from, mark.from);
+        const newline = state.lineBreak + prefix;
+        return {
+          range: EditorSelection.cursor(pos + 1 + prefix.length),
+          changes: {
+            from: pos,
+            insert: newline + newline + doc.sliceString(mark.from, mark.to),
+          },
+        };
+      }
+    }
     const context = tree
       ? getContext(tree.resolveInner(pos, -1), doc)
       : getLineContext(line.from, line.text);

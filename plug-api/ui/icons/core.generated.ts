@@ -241,6 +241,14 @@ export const CORE_ICONS: IconData = {
       ["path", { d: "m14.5 12.5-5 5" }],
       ["path", { d: "m9.5 12.5 5 5" }],
     ],
+    folder: [
+      [
+        "path",
+        {
+          d: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+        },
+      ],
+    ],
     "folder-plus": [
       ["path", { d: "M12 10v6" }],
       ["path", { d: "M9 13h6" }],
@@ -484,6 +492,22 @@ export const CORE_ICONS: IconData = {
       ["path", { d: "m21 21-4.34-4.34" }],
       ["circle", { cx: "11", cy: "11", r: "8" }],
     ],
+    settings: [
+      [
+        "path",
+        {
+          d: "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
+        },
+      ],
+      ["circle", { cx: "12", cy: "12", r: "3" }],
+    ],
+    network: [
+      ["rect", { x: "16", y: "16", width: "6", height: "6", rx: "1" }],
+      ["rect", { x: "2", y: "16", width: "6", height: "6", rx: "1" }],
+      ["rect", { x: "9", y: "2", width: "6", height: "6", rx: "1" }],
+      ["path", { d: "M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" }],
+      ["path", { d: "M12 12V8" }],
+    ],
     "share-2": [
       ["circle", { cx: "18", cy: "5", r: "3" }],
       ["circle", { cx: "6", cy: "12", r: "3" }],
@@ -656,6 +680,132 @@ export const CORE_ICONS: IconData = {
       ["polyline", { points: "3.29 7 12 12 20.71 7" }],
       ["path", { d: "m7.5 4.27 9 5.15" }],
     ],
+    "arrow-up-right": [
+      ["path", { d: "M7 7h10v10" }],
+      ["path", { d: "M7 17 17 7" }],
+    ],
+    library: [
+      ["path", { d: "m16 6 4 14" }],
+      ["path", { d: "M12 6v14" }],
+      ["path", { d: "M8 8v12" }],
+      ["path", { d: "M4 4v16" }],
+    ],
+    "code-xml": [
+      ["path", { d: "m18 16 4-4-4-4" }],
+      ["path", { d: "m6 8-4 4 4 4" }],
+      ["path", { d: "m14.5 4-5 16" }],
+    ],
+    paintbrush: [
+      ["path", { d: "m14.622 17.897-10.68-2.913" }],
+      [
+        "path",
+        {
+          d: "M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z",
+        },
+      ],
+      [
+        "path",
+        {
+          d: "M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15",
+        },
+      ],
+    ],
+    "table-properties": [
+      ["path", { d: "M15 3v18" }],
+      ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+      ["path", { d: "M21 9H3" }],
+      ["path", { d: "M21 15H3" }],
+    ],
+    "sliders-horizontal": [
+      ["path", { d: "M10 5H3" }],
+      ["path", { d: "M12 19H3" }],
+      ["path", { d: "M14 3v4" }],
+      ["path", { d: "M16 17v4" }],
+      ["path", { d: "M21 12h-9" }],
+      ["path", { d: "M21 19h-5" }],
+      ["path", { d: "M21 5h-7" }],
+      ["path", { d: "M8 10v4" }],
+      ["path", { d: "M8 12H3" }],
+    ],
+    keyboard: [
+      ["path", { d: "M10 8h.01" }],
+      ["path", { d: "M12 12h.01" }],
+      ["path", { d: "M14 8h.01" }],
+      ["path", { d: "M16 12h.01" }],
+      ["path", { d: "M18 8h.01" }],
+      ["path", { d: "M6 8h.01" }],
+      ["path", { d: "M7 16h10" }],
+      ["path", { d: "M8 12h.01" }],
+      ["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2" }],
+    ],
+    palette: [
+      [
+        "path",
+        {
+          d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+        },
+      ],
+      ["circle", { cx: "13.5", cy: "6.5", r: ".5", fill: "currentColor" }],
+      ["circle", { cx: "17.5", cy: "10.5", r: ".5", fill: "currentColor" }],
+      ["circle", { cx: "6.5", cy: "12.5", r: ".5", fill: "currentColor" }],
+      ["circle", { cx: "8.5", cy: "7.5", r: ".5", fill: "currentColor" }],
+    ],
+    "text-cursor-input": [
+      ["path", { d: "M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6" }],
+      ["path", { d: "M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7" }],
+      ["path", { d: "M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1" }],
+      ["path", { d: "M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1" }],
+      ["path", { d: "M9 6v12" }],
+    ],
+    "panels-top-left": [
+      ["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2" }],
+      ["path", { d: "M3 9h18" }],
+      ["path", { d: "M9 21V9" }],
+    ],
+    "list-tree": [
+      ["path", { d: "M8 5h13" }],
+      ["path", { d: "M13 12h8" }],
+      ["path", { d: "M13 19h8" }],
+      ["path", { d: "M3 10a2 2 0 0 0 2 2h3" }],
+      ["path", { d: "M3 5v12a2 2 0 0 0 2 2h3" }],
+    ],
+    "calendar-days": [
+      ["path", { d: "M8 2v3" }],
+      ["path", { d: "M16 2v3" }],
+      ["rect", { x: "3", y: "3", width: "18", height: "18", rx: "2" }],
+      ["path", { d: "M3 9h18" }],
+      ["path", { d: "M8 13h.01" }],
+      ["path", { d: "M12 13h.01" }],
+      ["path", { d: "M16 13h.01" }],
+      ["path", { d: "M8 17h.01" }],
+      ["path", { d: "M12 17h.01" }],
+      ["path", { d: "M16 17h.01" }],
+    ],
+    "notebook-pen": [
+      [
+        "path",
+        { d: "M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" },
+      ],
+      ["path", { d: "M2 6h4" }],
+      ["path", { d: "M2 10h4" }],
+      ["path", { d: "M2 14h4" }],
+      ["path", { d: "M2 18h4" }],
+      [
+        "path",
+        {
+          d: "M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z",
+        },
+      ],
+    ],
+    blocks: [
+      [
+        "path",
+        {
+          d: "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2",
+        },
+      ],
+      ["rect", { x: "14", y: "2", width: "8", height: "8", rx: "1" }],
+    ],
   },
   aliases: {
     "alert-triangle": "triangle-exclamation-point",
@@ -677,6 +827,7 @@ export const CORE_ICONS: IconData = {
     "check-square-2": "square-check",
     "check-square": "square-check-big",
     "circle-help": "circle-question-mark",
+    "code-2": "code-xml",
     "grid-3-x-3": "grid-3x3",
     grid: "grid-3x3",
     "help-circle": "circle-question-mark",
@@ -684,6 +835,7 @@ export const CORE_ICONS: IconData = {
     indent: "list-indent-increase",
     "kanban-square": "square-kanban",
     "layers-3": "layers",
+    layout: "panels-top-left",
     "minus-square": "square-minus",
     "more-vertical": "ellipsis-vertical",
     outdent: "list-indent-decrease",

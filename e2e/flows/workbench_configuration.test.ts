@@ -148,7 +148,7 @@ test.describe("configuration tab", () => {
     await gotoSilverBulletPage(page, sbServer, "index");
     const row = await startRecording(page, "Workbench: Toggle");
     // Bound to the page picker: recorded (and refused), never run
-    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.press("ControlOrMeta+o");
     await expect(row).toContainText(/already bound to/i);
     await expect(page.locator(".sb-modal")).toHaveCount(0);
     await page.keyboard.press("Backspace");

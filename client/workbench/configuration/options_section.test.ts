@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { controlFor } from "./options_section.tsx";
+import type { ConfigurationModel } from "./configuration_model.ts";
+import { controlFor, visibleCategories } from "./options_section.tsx";
 
 test.each([
   [{ type: "string", ui: { font: "editor" } }, "font"],
@@ -16,4 +17,25 @@ test.each([
   [{ type: "array", ui: {} }, undefined],
 ])("%j gets the %s control", (schema, control) => {
   expect(controlFor(schema)).toBe(control);
+});
+
+test("a category focuses its settings, search reaches all registered categories", () => {
+  const model = {
+    index: {
+      sortedCategoryNames: ["Editor", "Custom"],
+      categoryMap: {
+        Editor: [{ path: "links", schema: { ui: { label: "Links" } } }],
+        Custom: [{ path: "other", schema: { description: "Favorite color" } }],
+      },
+    },
+  } as unknown as ConfigurationModel;
+  const groups = (q: string, category?: string) =>
+    visibleCategories(model, q, category).map((g) => g.name);
+  expect(groups("")).toEqual(["Editor", "Custom"]);
+  expect(groups("", "Editor")).toEqual(["Editor"]);
+  expect(groups(" COLOR ", "Editor")).toEqual(["Custom"]);
+  expect(groups("custom")).toEqual(["Custom"]);
+  expect(groups("other")).toEqual(["Custom"]);
+  expect(groups("links", "Custom")).toEqual(["Editor"]);
+  expect(groups("missing")).toEqual([]);
 });

@@ -28,9 +28,9 @@ You can tweak what files are synced locally via a few `config.*` configuration o
 > **note** Note
 > Sync related configuration **need** to be done in the [[^Library/Config]] page specifically. If they are configured elsewhere they will not be picked up.
 
-By default all your pages are synced, but [[Reference/Concepts/Document]] are not. They are fetched on demand. If you would also like to sync documents (so you can access them when offline), you can do so by setting the following in a Space Lua block in [[^Library/Config]]:
+YHWH Cloud syncs notes and attachments by default. To fetch attachments on demand, change Settings → Sync or set this in [[^Library/Config]]:
 
-    config.set("sync.documents", true)
+    config.set("sync.documents", false)
 
 In addition, you can fine-tune what files you do _not_ want to sync using [gitignore](https://git-scm.com/docs/gitignore) pattern syntax assigned to the `sync.ignore` option, which accepts either a single string, or a list of strings. The space folder’s actual `.gitignore` file is not read:
 

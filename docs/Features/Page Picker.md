@@ -14,7 +14,7 @@ The page picker has two main functions:
    * Based on the entered name
    * Based on [[Link|linked]] to, but not yet created page names
 
-The page picker can be invoked by clicking the book icon in the top bar, or by pressing `Cmd-k` on Mac, or `Ctrl-k` on Windows/Linux.
+The page picker can be invoked by clicking the book icon in the top bar, or by pressing `Cmd-o` on Mac, or `Ctrl-o` on Windows/Linux.
 
 The main input is the **filter phrase** and can be used to narrow down the list of page results.
 
@@ -27,7 +27,7 @@ The picker has four segments. `Tab`/`Shift-Tab` step through them, and each has 
 
 | Segment | Shows | Command |
 |---|---|---|
-| **Pages** | Pages outside `Library/`, plus linked-to pages that don’t exist yet | `Navigate: Page Picker` (`Cmd-k`/`Ctrl-k`) |
+| **Pages** | Pages outside `Library/`, plus linked-to pages that don’t exist yet | `Navigate: Page Picker` (`Cmd-o`/`Ctrl-o`) |
 | **Documents** | [[Reference/Concepts/Document|Documents]] outside `Library/` | `Navigate: Document Picker` |
 | **Library** | Everything under `Library/`: [[Library Page|Library pages]] and their documents | [[Library Page Picker|Navigate: Library Page Picker]] (`Cmd-Shift-k`/`Ctrl-Shift-k`), or type `^` on an empty filter phrase |
 | **All** | Everything, including pages hidden with [[Reference/Theming/Page Decorations]] | [[Anything Picker|Navigate: Anything Picker]] |

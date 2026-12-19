@@ -1,12 +1,12 @@
 ---
 description: Defines the schemas and built-in values of built-in configuration options
 ---
-SilverBullet uses the [config APIs](https://docs.silverbullet.md/Reference/API/config) to manage its runtime configuration. You can set most of these anywhere in your space, but the convention is to use your `Library/Config` page for this purpose.
+YHWH Cloud uses SilverBullet’s [config APIs](https://docs.silverbullet.md/Reference/API/config). Open Settings with Ctrl+, or Cmd+, on a Mac. The settings you edit there go into `Library/Config.md` alongside your notes.
 
 This Library page defines the JSON Schema of all built-in configuration settings, as well as their default values. You can override them by e.g. putting the following in your `Library/Config` page (use `space-lua` instead of `lua` in your actual page):
 
 ```lua
-config.set("sync.documents", true)
+config.set("shortWikiLinks", false)
 ```
 
 # Built-in options (schema)
@@ -25,12 +25,12 @@ config.defineCategory {
 }
 config.defineCategory {
   name = "Editor",
-  description = "Behavior of the page editor: brackets, wiki link rendering, emoji aliases, and similar editing affordances.",
+  description = "Choose how links, Markdown and structured data appear while you write.",
   priority = 50,
 }
 config.defineCategory {
   name = "Layout",
-  description = "Which side panels people see the first time they open this space.",
+  description = "Choose the side panels shown when this directory opens for the first time.",
   priority = 45,
 }
 config.defineCategory {
@@ -60,7 +60,7 @@ config.define("sync", {
   properties = {
     documents = {
       type = "boolean",
-      default = false,
+      default = true,
       description = "Sync document files (non-markdown) locally from the server. Allows access to document files while offline.",
       ui = { category = "Sync", label = "Sync documents", priority = 1 },
     },
@@ -84,7 +84,7 @@ config.define("index", {
       properties = {
         all = {
           type = "boolean",
-          default = false,
+          default = true,
           description = "Index paragraphs without a hashtag",
           ui = { category = "Indexing", label = "Index all paragraphs", priority = 3 },
         },
@@ -146,13 +146,13 @@ local fontEntrySchema = {
 
 config.define("theme", {
   type = "string",
-  description = "Theme for everyone using this space. Each device can pick its own with Theme: Select",
+  description = "Shared by everyone in this directory. Use the Theme: Select command for a device override.",
   ui = { category = "Appearance", label = "Theme", priority = 5, theme = true },
 })
 
 config.define("accentColor", {
   type = "string",
-  description = "Accent color for links, buttons, checkboxes and selections, on top of the theme's. Any CSS color, such as #c2410c. Leave empty for the theme's own.",
+  description = "Pick a color for links, buttons and selections. Clear the field to use the theme color.",
   ui = { category = "Appearance", label = "Accent color", priority = 5, color = true },
 })
 
@@ -165,19 +165,19 @@ config.define("fonts", {
     },
     editor = {
       type = "string",
-      description = "Font for page text in the editor: a font from the list, or a CSS font-family",
+      description = "Choose a typeface or enter a custom CSS font family.",
       ui = { category = "Appearance", label = "Editor font", priority = 3, font = "editor" },
     },
     editorSize = {
       type = "number",
       minimum = 10,
       maximum = 48,
-      description = "Size of page text in the editor, in pixels; headings and code scale with it",
+      description = "Set the text size in pixels. Headings and code scale with it.",
       ui = { category = "Appearance", label = "Editor font size", priority = 2, fontSize = true },
     },
     code = {
       type = "string",
-      description = "Monospace font for code, frontmatter, tables being edited and Lua expressions",
+      description = "Used in code, frontmatter, table source and Lua expressions.",
       ui = { category = "Appearance", label = "Code font", priority = 1, font = "code" },
     },
     available = {
@@ -211,13 +211,14 @@ config.set("fonts.available.system-mono", {
 })
 
 config.define("autoCloseBrackets", {
-  description = "List of opening bracket characters to auto-close",
+  description = "Type the opening characters that should insert their matching brackets. Leave empty to turn this off.",
+  ui = { category = "Editor", label = "Auto-close brackets", priority = 3 },
   type = "string",
   default = "([{",
 })
 
 config.define("shortWikiLinks", {
-  description = "Render wiki links to just the last segment, e.g. Person/John becomes John",
+  description = "Show just the page name. For example, Person/John appears as John.",
   type = "boolean",
   default = true,
   ui = { category = "Editor", label = "Short wiki links", priority = 1 },
@@ -231,7 +232,7 @@ config.define("lint.inactiveBlocks", {
 })
 
 config.define("linkWriteFormat", {
-  description = "How SilverBullet writes wiki links it generates: 'shortest' uses the bare page name when that name is unique in the space and the full path when it is not, 'shortest-suffix' writes the shortest path suffix that still uniquely identifies the page instead of the full path, 'full-path' always writes the full path",
+  description = "Choose full paths, unique names with a full path for duplicates (shortest), or the shortest unique ending (shortest-suffix).",
   type = "string",
   enum = { "shortest", "shortest-suffix", "full-path" },
   default = "full-path",
@@ -245,13 +246,13 @@ config.define("liveEdit", {
     frontmatter = {
       type = "boolean",
       default = true,
-      description = "Show page frontmatter as an editable form. When off, frontmatter is plain YAML; a tag's own renderFrontmatter still applies",
+      description = "Show fields instead of raw YAML. Custom tag renderers still apply.",
       ui = { category = "Editor", label = "Edit frontmatter as a form", priority = 0 },
     },
     dataBlocks = {
       type = "boolean",
       default = true,
-      description = "Show data blocks (```#tag and ```data) as editable forms. When off, they are plain YAML; a tag's own renderDataBlock or a code widget still applies",
+      description = "Show editable fields in tagged data blocks. Custom renderers still apply.",
       ui = { category = "Editor", label = "Edit data blocks as a form", priority = -1 },
     },
   },
@@ -275,7 +276,7 @@ config.define("smartQuotes", {
   properties = {
     enabled = {
       type = "boolean",
-      description = "Indicates whether smart quotes are enabled",
+      description = "Replace straight quotes as you type.",
       ui = { category = "Smart Quotes", label = "Enable smart quotes", priority = 5 },
       default = true,
     },
@@ -407,7 +408,7 @@ config.define("queryCollation", {
     enabled = {
       type = "boolean",
       default = false,
-      description = "Indicates whether string collation should be used instead of simple codepoint ordering",
+      description = "Sort words using the selected language’s rules.",
       ui = { category = "Query", label = "Enable collation", priority = 2 },
     },
     locale = {
@@ -640,14 +641,14 @@ config.define("markupBar", {
     selectionBubble = {
       type = "boolean",
       default = true,
-      description = "Show a formatting bubble over selected text (desktop)",
-      ui = { category = "Editor", label = "Show a formatting bubble over selected text (desktop)", priority = -2 },
+      description = "Show formatting controls when selecting text on desktop.",
+      ui = { category = "Editor", label = "Selection toolbar", priority = -2 },
     },
     lineHandle = {
       type = "boolean",
       default = true,
-      description = "Show the ⋮ line actions handle beside lines of text in the left margin (desktop). When off, its Add tag entry goes too; widgets keep their ⋮ menu",
-      ui = { category = "Editor", label = "Show the ⋮ line actions handle in the left margin (desktop)", priority = -3 },
+      description = "Show a menu in the left margin on desktop to format a line or add a tag.",
+      ui = { category = "Editor", label = "Line menu", priority = -3 },
     },
     mobile = {
       type = "array",
@@ -682,7 +683,7 @@ config.define("workbench.pinnedTags", {
 })
 
 config.define("view.defaults", {
-  description = "Per-view presentation defaults, keyed by view name. Arrange the side panels the way you want them, then use the current layout.",
+  description = "Arrange the panels, then save the current layout for this directory.",
   type = "object",
   ui = { category = "Layout", label = "Default layout", layout = true },
   additionalProperties = {
@@ -705,6 +706,13 @@ Default values that cannot be expressed as schema defaults (e.g. because they co
 ```space-lua
 -- priority: 99
 -- boot: true
+config.set("theme", "Library/Std/Themes/Everforest Dark")
+config.set("view.defaults", {
+  ["std.spaceTree"] = { dock = "lhs", open = true, width = 246 },
+  ["std.toc"] = { dock = "rhs", open = true, width = 228 },
+  ["std.linkedMentions"] = { dock = "rhs" },
+  ["std.linkedTasks"] = { dock = "rhs" },
+})
 config.set("actionButtons", {
   {
     icon = "house",

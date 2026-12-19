@@ -12,7 +12,7 @@ test("the standalone header shows the brand without repeating the current host",
 
   const html = render(h(AuthHeader, { logo: "logo.png" }));
 
-  expect(html).toContain("SilverBullet");
+  expect(html).toContain("YHWH Cloud");
   expect(html).not.toContain("notes.example.test:3000");
   expect(html).not.toContain("sb-auth-host");
 });

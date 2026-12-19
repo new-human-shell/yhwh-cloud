@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="server" android:shortcutShortLabel="@string/choose">
+        <intent android:action="com.thedynamiclinker.yhwh.cloud.SERVER"
+            android:targetPackage="com.thedynamiclinker.yhwh.cloud"
+            android:targetClass="com.thedynamiclinker.yhwh.cloud.CloudActivity" />
+    </shortcut>
+</shortcuts>

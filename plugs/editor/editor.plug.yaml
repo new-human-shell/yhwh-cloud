@@ -10,6 +10,8 @@ functions:
     path: "./editor.ts:toggleMarkdownSyntaxRendering"
     command:
       name: "Editor: Toggle Markdown Syntax Rendering"
+      key: "Ctrl-Alt-e"
+      mac: "Cmd-Alt-e"
   toggleMarkupBar:
     path: "./editor.ts:toggleMarkupBar"
     command:
@@ -189,6 +191,8 @@ functions:
     path: ./text.ts:taskifyLine
     command:
       name: "Text: Taskify Line"
+      key: "Ctrl-Shift-9"
+      mac: "Cmd-Shift-9"
       requireMode: rw
       requireEditor: page
       menu: { location: edit.format, group: "2_block", order: 4, label: "Task" }
@@ -196,6 +200,8 @@ functions:
     path: ./text.ts:setHeading
     command:
       name: "Text: Heading 1"
+      key: "Ctrl-Alt-1"
+      mac: "Cmd-Alt-1"
       level: 1
       requireMode: rw
       requireEditor: page
@@ -203,6 +209,8 @@ functions:
     path: ./text.ts:setHeading
     command:
       name: "Text: Heading 2"
+      key: "Ctrl-Alt-2"
+      mac: "Cmd-Alt-2"
       level: 2
       requireMode: rw
       requireEditor: page
@@ -210,6 +218,8 @@ functions:
     path: ./text.ts:setHeading
     command:
       name: "Text: Heading 3"
+      key: "Ctrl-Alt-3"
+      mac: "Cmd-Alt-3"
       level: 3
       requireMode: rw
       requireEditor: page
@@ -217,13 +227,35 @@ functions:
     path: ./text.ts:setHeading
     command:
       name: "Text: Heading 4"
+      key: "Ctrl-Alt-4"
+      mac: "Cmd-Alt-4"
       level: 4
+      requireMode: rw
+      requireEditor: page
+  heading5:
+    path: ./text.ts:setHeading
+    command:
+      name: "Text: Heading 5"
+      key: "Ctrl-Alt-5"
+      mac: "Cmd-Alt-5"
+      level: 5
+      requireMode: rw
+      requireEditor: page
+  heading6:
+    path: ./text.ts:setHeading
+    command:
+      name: "Text: Heading 6"
+      key: "Ctrl-Alt-6"
+      mac: "Cmd-Alt-6"
+      level: 6
       requireMode: rw
       requireEditor: page
   normalText:
     path: ./text.ts:setHeading
     command:
       name: "Text: Normal Text"
+      key: "Ctrl-Alt-0"
+      mac: "Cmd-Alt-0"
       level: 0
       requireMode: rw
       requireEditor: page
@@ -231,12 +263,16 @@ functions:
     path: ./text.ts:wikiLinkSelection
     command:
       name: "Text: Wiki Link"
+      key: "Ctrl-Alt-k"
+      mac: "Cmd-Alt-k"
       requireMode: rw
       requireEditor: page
   numberListifySelection:
     path: ./text.ts:numberListifySelection
     command:
       name: "Text: Number Listify Selection"
+      key: "Ctrl-Shift-7"
+      mac: "Cmd-Shift-7"
       requireMode: rw
       requireEditor: page
       menu: { location: edit.format, group: "2_block", order: 2, label: "Numbered List" }
@@ -244,6 +280,8 @@ functions:
     path: ./text.ts:linkSelection
     command:
       name: "Text: Link Selection"
+      key: "Ctrl-k"
+      mac: "Cmd-k"
       requireMode: rw
       requireEditor: page
   bold:
@@ -288,6 +326,8 @@ functions:
     path: ./text.ts:wrapSelection
     command:
       name: "Text: Code"
+      key: "Ctrl-`"
+      mac: "Cmd-`"
       wrapper: "`"
       requireMode: rw
       requireEditor: page

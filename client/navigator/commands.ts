@@ -16,9 +16,9 @@ export function registerNavigatorCommands(
 ): void {
   hook.registerCommand({
     name: "Navigate: Tree",
-    key: ["Ctrl-o", "Ctrl-Shift-o"],
-    mac: ["Cmd-o", "Cmd-Shift-o"],
-    menu: { location: "view", group: "1_views", order: 0, label: "Space Tree" },
+    key: "Ctrl-Shift-o",
+    mac: "Cmd-Shift-o",
+    menu: { location: "view", group: "1_views", order: 0, label: "Directory Tree" },
     run: openCommand("std.spaceTree"),
   });
   if (gitAvailable) {

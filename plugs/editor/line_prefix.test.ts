@@ -1,5 +1,10 @@
 import { expect, test } from "vitest";
-import { headingLines, listifyLines, taskifyLines } from "./line_prefix.ts";
+import {
+  headingLines,
+  listifyLines,
+  taskifyLines,
+  quoteLines,
+} from "./line_prefix.ts";
 
 const CURSOR = "|^|";
 
@@ -134,4 +139,49 @@ test("heading: a cursor on a later line of a selection moves with its text", () 
   const result = headingLines(text, 0, text.length, text.length, 2);
   expect(result?.insert).toBe("## a\n## b");
   expect(result?.cursor).toBe(result!.insert.length);
+});
+
+test("toggle bullets and switch a numbered list without stacking markers", () => {
+  expect(listify("- one\n- two|^|")).toBe("- one\ntwo|^|");
+  expect(listify("  27. item|^|")).toBe("  * item|^|");
+  expect(listify("> - [x] task|^|")).toBe("> [x] task|^|");
+  expect(listify("a\n|^|b")).toBe("a\n* |^|b");
+});
+
+test("numbered selections count nested levels independently", () => {
+  const text = "Map\n  * A\n  * B\nAct\n  * C\n\nReview";
+  const list = listifyLines(text, 0, text.length, true);
+  expect(list.insert).toBe(
+    "1. Map\n  1. A\n  2. B\n2. Act\n  1. C\n\n3. Review",
+  );
+  expect(listifyLines(list.insert, 0, list.insert.length, true).insert).toBe(
+    "Map\n  A\n  B\nAct\n  C\n\nReview",
+  );
+});
+
+test("end-exclusive selection, blank selection and empty numbered item", () => {
+  expect(listifyLines("a\nb\nc", 0, 4).insert).toBe("* a\n* b");
+  expect(listifyLines("\n\n", 0, 2).insert).toBe("\n");
+  expect(listifyLines("", 0, 0, true)).toEqual({
+    from: 0,
+    to: 0,
+    insert: "1. ",
+    cursor: 3,
+  });
+});
+
+test("quote preserves the cursor and works with an empty line", () => {
+  expect(quoteLines("", 0, 0)).toEqual({
+    from: 0,
+    to: 0,
+    insert: "> ",
+    cursor: 2,
+  });
+  expect(quoteLines("  > text", 5, 5)).toEqual({
+    from: 0,
+    to: 8,
+    insert: "  text",
+    cursor: 3,
+  });
+  expect(quoteLines("a\nb\nc", 0, 4)?.insert).toBe("> a\n> b");
 });

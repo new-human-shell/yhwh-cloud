@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Open one directory locally, or run the multi-user server."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import webbrowser
+from urllib.request import urlopen
+from uuid import uuid4, uuid5, NAMESPACE_URL
+
+root = Path(__file__).resolve().parent
+binary = next((p for p in (root / "target/release/silverbullet", root / "silverbullet-amd64")
+               if p.is_file()), None)
+if sys.argv[1:2] == ["server"]:
+    if not binary:
+        sys.exit("Build with make build-rs first")
+    os.execv(binary, [str(binary), *sys.argv[2:]])
+
+parser = argparse.ArgumentParser(description=__doc__, epilog="Use yhwh-cloud server DATA to host multiple directories.")
+parser.add_argument("directory", type=Path, nargs="?", default=Path.home() / "YHWH")
+parser.add_argument("--port", type=int, default=4545)
+parser.add_argument("--no-browser", action="store_true")
+args = parser.parse_args()
+if not binary:
+    sys.exit("Build with make build-rs first")
+if not 1 <= args.port <= 65535:
+    parser.error("Expected a port from 1 to 65535")
+
+notes = args.directory.expanduser().resolve()
+notes.mkdir(parents=True, exist_ok=True)
+if not any(notes.iterdir()):
+    for example in (root / "cloud").glob("*.md"):
+        with (notes / example.name).open("x") as page:
+            page.write(example.read_text())
+identity = str(uuid5(NAMESPACE_URL, notes.as_uri()))
+state = Path(os.getenv("XDG_STATE_HOME") or Path.home()/".local/state") / "yhwh-cloud" / identity
+if state.resolve().is_relative_to(notes):
+    sys.exit("Choose a notes folder separate from the application state directory")
+os.umask(0o077)
+state.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+def initialize(filename, value):
+    try:
+        with (state / filename).open("x") as file:
+            json.dump(value, file, indent=2)
+    except FileExistsError:
+        pass
+
+# Each folder has a stable, private URL and an independent sync database.
+# Bind only to loopback. Never inherit a public server listener or socket.
+initialize("users.json", {})
+initialize("server.json", {"runtimeApi": False})
+initialize("spaces.json", {identity: {
+    "name": notes.name, "folder": str(notes), "access": "write",
+    "binding": {"prefix": "/" + uuid4().hex}, "revisions": "unmanaged",
+}})
+prefix = json.loads((state / "spaces.json").read_text())[identity]["binding"]["prefix"]
+url = f"http://127.0.0.1:{args.port}{prefix}/"
+print(notes, url, sep="\n", flush=True)
+env = {k:v for k,v in os.environ.items() if not k.startswith("SB_")}
+env["SB_UPDATE_CHECK"] = "0"
+with subprocess.Popen([binary, "-L", "127.0.0.1", "-p", str(args.port), state], env=env) as process:
+    try:
+        if not args.no_browser:
+            for _ in range(100):
+                if process.poll() is not None:
+                    break
+                try:
+                    with urlopen(url + ".config", timeout=1) as response:
+                        if response.status == 200:
+                            webbrowser.open(url)
+                    break
+                except OSError:
+                    time.sleep(.1)
+        sys.exit(process.wait())
+    except KeyboardInterrupt:
+        process.terminate()

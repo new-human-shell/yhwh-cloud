@@ -39,7 +39,7 @@ const FREQUENCIES = [
   [60, "Every minute"],
   [300, "Every 5 minutes"],
   [3600, "Hourly"],
-  [0, "Only when this space changes"],
+  [0, "Only when this directory changes"],
 ] as const;
 
 export function GitSyncPage({
@@ -260,8 +260,8 @@ export function GitSyncPage({
     <section class="sb-git-page">
       {!embedded && (
         <p>
-          <a href={settingsUrl}>Space settings</a> ·{" "}
-          <a href={dashboardUrl("/")}>Dashboard</a>
+          <a href={settingsUrl}>Directory settings</a> ·{" "}
+          <a href={dashboardUrl("/")}>/home</a>
         </p>
       )}
       {embedded ? (
@@ -319,7 +319,7 @@ export function GitSyncPage({
                         <dt>Authentication</dt>
                         <dd>
                           {status.credentialMode === "key"
-                            ? "Deploy key for this space"
+                            ? "Deploy key for this directory"
                             : "Use server credentials"}
                         </dd>
                         <dt>Last successful sync</dt>
@@ -344,7 +344,7 @@ export function GitSyncPage({
                         Local changes are pushed after an automatic commit.
                         Remote changes are checked{" "}
                         {status.pullIntervalSecs === 0
-                          ? "when this space changes"
+                          ? "when this directory changes"
                           : `every ${formatDuration(status.pullIntervalSecs ?? 300)}`}
                         .
                       </p>
@@ -377,9 +377,9 @@ export function GitSyncPage({
                       )}
                       {status.sync.state === "conflicted" && (
                         <Alert variant="warning">
-                          Open this space and choose Git: Review conflicts to
-                          resolve all {status.sync.paths.length} files. Editing
-                          text markers away resumes sync automatically.
+                          Open this directory and choose Git: Review conflicts
+                          to resolve all {status.sync.paths.length} files.
+                          Editing text markers away resumes sync automatically.
                           {space?.binding && (
                             <p>
                               <a
@@ -558,13 +558,13 @@ export function GitSyncPage({
                     });
                   }}
                 >
-                  <option value="key">Deploy key for this space</option>
+                  <option value="key">Deploy key for this directory</option>
                   <option value="manual">Use server credentials</option>
                 </Select>
                 {draft.mode === "key" ? (
                   <>
                     <p class="sb-help-text">
-                      SilverBullet uses only this space's key. Add its public
+                      YHWH Cloud uses only this directory's key. Add its public
                       key to the repository with write access.
                     </p>
                     {draft.publicKey ? (
@@ -687,7 +687,7 @@ export function GitSyncPage({
                       commits: {test.behind ?? "Unknown"}.
                     </p>
                     <p>
-                      This shares this space's committed history, including
+                      This shares this directory's committed history, including
                       previous page contents.
                     </p>
                     {test.unrelated && (

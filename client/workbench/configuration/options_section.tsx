@@ -6,8 +6,8 @@ import { toLua } from "../../config_management/managed_lua.ts";
 import { resolvedColor } from "../../space_theme.ts";
 import { type Action, copyText } from "../shared/action.ts";
 import { ActionMenu } from "../shared/action_menu.tsx";
-import { ColorPicker } from "../shared/color_picker.tsx";
 import { BlockNote } from "../shared/block_ui.tsx";
+import { ColorPicker } from "../shared/color_picker.tsx";
 import { ChangedMark } from "./changed_mark.tsx";
 import type { ConfigurationModel } from "./configuration_model.ts";
 import { EditorSizeInput, FontSelect, useFontPreview } from "./font_select.tsx";
@@ -27,12 +27,16 @@ function matches({ path, schema }: UiSchema, phrase: string): boolean {
 export function visibleCategories(
   model: ConfigurationModel,
   phrase: string,
+  category?: string,
 ): { name: string; fields: UiSchema[] }[] {
   const q = phrase.toLowerCase().trim();
   return model.index.sortedCategoryNames
+    .filter((name) => !category || !!q || name === category)
     .map((name) => ({
       name,
-      fields: model.index.categoryMap[name].filter((f) => matches(f, q)),
+      fields: model.index.categoryMap[name].filter(
+        (f) => name.toLowerCase().includes(q) || matches(f, q),
+      ),
     }))
     .filter((c) => c.fields.length > 0);
 }
@@ -40,14 +44,13 @@ export function visibleCategories(
 export function OptionsSection(props: {
   client: Client;
   model: ConfigurationModel;
-  phrase: string;
+  categories: ReturnType<typeof visibleCategories>;
   /** Whether the Configuration tab is the one on screen. */
   showing: boolean;
 }) {
-  const { client, model } = props;
+  const { client, model, categories } = props;
   useFontPreview(client, (path) => model.valueOf(path));
   useAccentPreview(client, model.valueOf("accentColor") as string | undefined);
-  const categories = visibleCategories(model, props.phrase);
   if (categories.length === 0) {
     return <BlockNote>No options match.</BlockNote>;
   }
@@ -93,7 +96,9 @@ function OptionRow(props: {
   const { path, schema } = props.field;
   const label = schema.ui?.label || path;
   const modified = model.isModified(path);
-  const writable = !!model.source?.access.writable;
+  const onlineOnly =
+    path === "sync.documents" && client.bootConfig.disableServiceWorker;
+  const writable = !!model.source?.access.writable && !onlineOnly;
   const actions: Action<FieldDeps>[] = [
     ...(modified && writable
       ? [
@@ -129,7 +134,11 @@ function OptionRow(props: {
           )}
         </div>
         {schema.description && (
-          <div className="sb-wb-cfg-description">{schema.description}</div>
+          <div className="sb-wb-cfg-description">
+            {onlineOnly
+              ? "Files stay in the directory on disk. This installation has browser storage for offline documents turned off."
+              : schema.description}
+          </div>
         )}
       </div>
       <div className="sb-wb-cfg-control">

@@ -3,7 +3,7 @@ export function AuthHeader({ logo }: { logo: string }) {
     <header class="sb-auth-header">
       <div class="sb-auth-brand">
         <img src={logo} alt="" />
-        <span>SilverBullet</span>
+        <span>YHWH Cloud</span>
       </div>
     </header>
   );

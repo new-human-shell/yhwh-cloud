@@ -60,16 +60,14 @@ import { loadVim } from "../vim_loader.ts";
 import { androidInputSelection } from "./editing/android_input.ts";
 import type { TextChange } from "./editing/change.ts";
 import { cleanModePlugins } from "./editing/clean.ts";
-import {
-  documentExtension,
-  pasteLinkExtension,
-} from "./editing/editor_paste.ts";
+import { documentExtension } from "./editing/editor_paste.ts";
 import { iosCompletionTapHandling } from "./editing/ios_completion.ts";
 import { iosEnterHandling } from "./editing/ios_enter.ts";
 import {
   customDeleteMarkupBackward,
   customEnterCommand,
 } from "./editing/markdown_enter.ts";
+import { surroundSelection } from "./editing/markdown_input.ts";
 import { pointerPreview } from "./editing/pointer_preview.ts";
 import { createSmartQuoteKeyBindings } from "./editing/smart_quotes.ts";
 import { externalPresence } from "./external_presence.ts";
@@ -305,6 +303,7 @@ export function buildPageExtensions(
     conflictMarkers(client),
     codeFolding(),
     pointerPreview,
+    surroundSelection,
     ...cleanModePlugins(client),
     EditorView.lineWrapping,
     plugLinter(client),
@@ -432,7 +431,6 @@ export function buildPageExtensions(
         });
       },
     }),
-    pasteLinkExtension,
     documentExtension(client),
   ];
 }

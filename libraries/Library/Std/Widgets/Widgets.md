@@ -117,7 +117,7 @@ end
 -- priority: -1
 view.define {
   name = "std.toc",
-  title = "Table of Contents",
+  title = "Outline",
   placeholder = "Header",
   command = "Navigate: Table of Contents",
   menu = { location = "view", group = "1_views", order = 1, label = "Table of Contents" },
@@ -247,7 +247,7 @@ end
 
 view.define {
   name = "std.linkedMentions",
-  title = "Linked Mentions",
+  title = "Backlinks",
   command = "Navigate: Linked Mentions",
   menu = { location = "view", group = "1_views", order = 2, label = "Linked Mentions" },
   dock = "page-bottom",

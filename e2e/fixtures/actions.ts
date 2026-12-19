@@ -143,9 +143,9 @@ export async function closePicker(page: Page) {
   await expect(page.locator("#sb-editor .cm-content")).toBeFocused();
 }
 
-/** `Cmd-k`: the page picker, on its default Pages segment. */
+/** `Cmd-o`: the page picker, on its default Pages segment. */
 export function openPagePicker(page: Page): Promise<Locator> {
-  return openPicker(page, `${mod}+k`, "Page");
+  return openPicker(page, `${mod}+o`, "Page");
 }
 
 /**

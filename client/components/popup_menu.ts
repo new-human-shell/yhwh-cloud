@@ -216,7 +216,8 @@ export function openPopupMenu<Id extends string>(
     }
     menu.addEventListener("keydown", (e) => onKey(e, level, menu));
     menu.addEventListener("focusout", onFocusOut);
-    document.body.append(menu);
+    // The rest of the document is inert while a native dialog is open.
+    (anchor.closest("dialog") ?? document.body).append(menu);
     return menu;
   }
 

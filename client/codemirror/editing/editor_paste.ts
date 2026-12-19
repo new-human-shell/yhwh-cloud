@@ -1,6 +1,6 @@
 import { syntaxTree } from "@codemirror/language";
 import { EditorSelection, Transaction } from "@codemirror/state";
-import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { EditorView, ViewPlugin } from "@codemirror/view";
 import { maximumDocumentSize } from "@silverbulletmd/silverbullet/constants";
 import { safeRun } from "@silverbulletmd/silverbullet/lib/async";
 import { localDateString } from "@silverbulletmd/silverbullet/lib/dates";
@@ -14,6 +14,7 @@ import {
 import type { UploadFile } from "@silverbulletmd/silverbullet/type/client";
 import type { Client } from "../../client.ts";
 import { lezerToParseTree } from "../../markdown_parser/parse_tree.ts";
+import { pasteLink } from "./markdown_input.ts";
 import { handleTreeFileDrop } from "./tree_file_drop.ts";
 
 let turndownPromise: Promise<{ turndown(html: string): string }> | undefined;
@@ -49,9 +50,6 @@ async function doesFileExist(
   }
 }
 
-const urlRegexp =
-  /^https?:\/\/[-a-zA-Z0-9@:%._+~#=]{1,256}([-a-zA-Z0-9()@:%_+.~#?&//=]*)/;
-
 // WebKit can retain the pre-paste typing caret after a decoration rebuild
 // even though getSelection reports the new position. Nudge and restore
 // the selection after paste to force a DOM selection write.
@@ -76,46 +74,6 @@ function fixupWebKitCaretAfterPaste(view: EditorView): void {
     view.dispatch({ selection: sel, annotations: noHistory });
   });
 }
-
-// Known iOS Safari paste issue (unrelated to this implementation): https://voxpelli.com/2015/03/ios-safari-url-copy-paste-bug/
-export const pasteLinkExtension = ViewPlugin.fromClass(
-  class {
-    update(update: ViewUpdate): void {
-      update.transactions.forEach((tr) => {
-        if (tr.isUserEvent("input.paste")) {
-          const pastedText: string[] = [];
-          let from = 0;
-          let to = 0;
-          tr.changes.iterChanges((fromA, _toA, _fromB, toB, inserted) => {
-            pastedText.push(inserted.sliceString(0));
-            from = fromA;
-            to = toB;
-          });
-          const pastedString = pastedText.join("");
-          if (pastedString.match(urlRegexp)) {
-            const selection = update.startState.selection.main;
-            if (!selection.empty) {
-              setTimeout(() => {
-                update.view.dispatch({
-                  changes: [
-                    {
-                      from: from,
-                      to: to,
-                      insert: `[${update.startState.sliceDoc(
-                        selection.from,
-                        selection.to,
-                      )}](${pastedString})`,
-                    },
-                  ],
-                });
-              });
-            }
-          }
-        }
-      });
-    }
-  },
-);
 
 export function documentExtension(editor: Client) {
   let shiftDown = false;
@@ -182,7 +140,20 @@ export function documentExtension(editor: Client) {
         // this handler returns a falsy value).
         fixupWebKitCaretAfterPaste(editor.editorView);
 
-        const payload = [...event.clipboardData!.items];
+        const clipboard = event.clipboardData;
+        if (!clipboard) return false;
+        if (!shiftDown) {
+          const edit = pasteLink(
+            editor.editorView.state,
+            clipboard.getData("text/plain"),
+          );
+          if (edit) {
+            event.preventDefault();
+            editor.editorView.dispatch(edit);
+            return true;
+          }
+        }
+        const payload = [...clipboard.items];
         const richText = event.clipboardData?.getData("text/html");
 
         if (richText && !shiftDown) {

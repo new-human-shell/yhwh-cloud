@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- The paired corners of thedynamiclinker.com's LD mark. -->
+    <group android:translateX="34" android:translateY="28.4"
+        android:scaleX=".8" android:scaleY=".8">
+        <path android:fillColor="@color/green" android:pathData="M0 0h8v56h27v8H0z" />
+        <path android:fillColor="@color/green" android:pathData="M15 1h35v63h-8V9H15z" />
+    </group>
+</vector>

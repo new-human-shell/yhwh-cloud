@@ -3,7 +3,34 @@
 @use "standalone";
 @use "profile_menu";
 @use "management";
+@use "everforest";
 
 html {
   font-size: 16px;
+}
+body.sb-standalone {
+  background: linear-gradient(100deg, #202a3080, #202a30cc), url("sinai.png") 28% center / cover fixed;
+  .sb-auth-header { background: #232a2ebb; }
+  .sb-auth-brand img, .sb-wordmark img { width: 36px; height: 36px; }
+  .sb-auth-brand, .sb-wordmark { letter-spacing: .01em; }
+  #login {
+    margin: 0 12px;
+    padding: clamp(20px, 4vw, 36px);
+    background: #272e33f5;
+    border: 1px solid var(--ui-surface-border-color);
+    border-radius: 12px;
+    box-shadow: 0 18px 65px #12191c66;
+    h1 { margin-top: 0; }
+    .sb-input { background: var(--top-background-color); border-color: #475258; }
+    .sb-button-primary { width: 100%; }
+  }
+  .sb-management:has(#spaces-list) {
+    background: #232a2e87;
+    .sb-management-header { background: #232a2ee6; }
+    .sb-management-sidebar { background: #272e33d9; }
+    .sb-management-row { background: #2d353bf5; }
+    .sb-management-row:hover { background: #3d484d; }
+    .sb-management-row-main svg { margin-left: 0.55rem; color: var(--ui-accent-color); vertical-align: middle; }
+    h1 { font-family: monospace; font-weight: 500; }
+  }
 }

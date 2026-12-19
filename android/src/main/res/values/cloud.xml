@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">YHWH Cloud</string>
+    <string name="offline">Can’t reach %1$s</string>
+    <string name="choose">Choose server</string>
+    <string name="open">Open</string>
+    <string name="invalid">Enter an HTTPS address or an HTTP loopback address.</string>
+    <string name="retry">Try again</string>
+    <string name="no_app">No app available to open this link.</string>
+    <string name="save_error">Couldn’t save this file.</string>
+    <string name="saved">File saved.</string>
+    <color name="everforest">#232A2E</color>
+    <color name="green">#A7C080</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/everforest</item>
+        <item name="android:colorAccent">@color/green</item>
+        <item name="android:statusBarColor">@color/everforest</item>
+        <item name="android:navigationBarColor">@color/everforest</item>
+    </style>
+</resources>

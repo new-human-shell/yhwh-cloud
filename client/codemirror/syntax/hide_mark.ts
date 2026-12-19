@@ -6,7 +6,6 @@ import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import { Decoration } from "@codemirror/view";
 import {
-  checkRangeOverlap,
   decoratorStateField,
   invisibleDecoration,
   isCursorInRange,
@@ -36,41 +35,26 @@ const markTypes = [
   "SubscriptMark",
 ];
 
-/**
- * Ixora hide marks plugin.
- *
- * This plugin allows to:
- * - Hide marks when they are not in the editor selection.
- */
+/** Reveal delimiters only for the formatting under the cursor. Inspect
+ * each marker's own span so editing the first word in **a _b_** doesn't
+ * reveal the underscores around b or the next adjacent formatted run. */
 export function hideMarksPlugin() {
   return decoratorStateField((state: EditorState, _tr, range) => {
-    const widgets: any[] = [];
-    let parentRange: [number, number];
-    syntaxTree(state).iterate({
+    const tree = syntaxTree(state);
+    const marks: ReturnType<typeof invisibleDecoration.range>[] = [];
+    tree.iterate({
       from: range?.from,
       to: range?.to,
       enter: ({ type, from, to, node }) => {
-        if (typesWithMarks.includes(type.name)) {
-          // There can be a possibility that the current node is a
-          // child eg. a bold node in a emphasis node, so check
-          // for that or else save the node range
-          if (parentRange && checkRangeOverlap([from, to], parentRange)) {
-            return;
-          } else parentRange = [from, to];
-          if (isCursorInRange(state, [from, to])) return;
-          const innerTree = node.toTree();
-          innerTree.iterate({
-            enter({ type, from: markFrom, to: markTo }) {
-              if (!markTypes.includes(type.name)) return;
-              widgets.push(
-                invisibleDecoration.range(from + markFrom, from + markTo),
-              );
-            },
-          });
+        if (!markTypes.includes(type.name)) return;
+        const parent = node.parent;
+        if (!parent || !typesWithMarks.includes(parent.name)) return;
+        if (!isCursorInRange(state, [parent.from, parent.to])) {
+          marks.push(invisibleDecoration.range(from, to));
         }
       },
     });
-    return Decoration.set(widgets, true);
+    return Decoration.set(marks, true);
   }, {});
 }
 

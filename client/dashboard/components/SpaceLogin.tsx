@@ -203,7 +203,9 @@ export function SpaceLogin({ config }: { config: AuthConfig }) {
             onSubmit={(values) => void submit(values)}
           />
           <footer>
-            <a href="https://silverbullet.md">What is SilverBullet?</a>
+            <a href="https://github.com/new-human-shell/yhwh-cloud">
+              YHWH Cloud on GitHub
+            </a>
           </footer>
         </div>
       </div>

@@ -118,7 +118,7 @@ export function ThemeSelect(props: {
                 );
             }}
           >
-            Use space default
+            Use directory default
           </Button>
         </div>
       )}

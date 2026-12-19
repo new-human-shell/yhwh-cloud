@@ -176,6 +176,9 @@ async function copyAssets(dist: string) {
     "client/images/apple-touch-icon.png",
     `${dist}/apple-touch-icon.png`,
   );
+  for (const file of ["sinai.png", "wadi-el-hol.png"]) {
+    await cp(`client/images/${file}`, `${dist}/${file}`);
+  }
   await cp("client/images/logo.png", `${dist}/logo.png`);
   await cp("client/images/logo-dock.png", `${dist}/logo-dock.png`);
   // Avoid loading the 405 KB original for a ~26 CSS px wordmark.

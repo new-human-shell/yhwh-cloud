@@ -6,6 +6,7 @@ import { LuaEnv } from "../space_lua/runtime.ts";
 import { configurationModel } from "./configuration/configuration_commands.ts";
 import type { Section } from "./configuration/configuration_model.ts";
 import { saveCurrentLayout } from "./configuration/layout.ts";
+import { showSettings } from "./configuration/settings_dialog.tsx";
 import { consoleLog } from "./console/console_log.ts";
 import { ConsoleSession } from "./console/console_session.ts";
 import { dataModel, schemaDrafts } from "./data/data_commands.ts";
@@ -76,7 +77,8 @@ export function createWorkbenchRuntime(client: Client): WorkbenchRuntime {
     configuration,
     data,
     schemas,
-    openConfiguration: (section) => configuration.showSection(section),
+    openConfiguration: (section) =>
+      showSettings(client, configuration, section),
     saveLayout: async () => {
       let result: Awaited<ReturnType<typeof saveCurrentLayout>>;
       try {
@@ -95,7 +97,7 @@ export function createWorkbenchRuntime(client: Client): WorkbenchRuntime {
         );
       } else {
         await editor.flashNotification(
-          "Saved this layout as the space's default",
+          "Saved this layout as the directory default",
         );
       }
     },

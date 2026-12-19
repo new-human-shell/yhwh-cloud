@@ -88,7 +88,7 @@ test("a theme picked in Configuration applies, survives a reload, and yields to 
     tab(page).getByText("This device uses SilverBullet Light"),
   ).toBeVisible();
 
-  await tab(page).getByRole("button", { name: "Use space default" }).click();
+  await tab(page).getByRole("button", { name: "Use directory default" }).click();
   await expect
     .poll(() => html(page))
     .toMatchObject({ theme: FIXTURE, background: "rgb(1, 2, 3)" });

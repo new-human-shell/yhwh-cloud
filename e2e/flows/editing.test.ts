@@ -1,5 +1,13 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { createPageViaPagePicker, docText } from "../fixtures/actions.ts";
+import {
+  closePicker,
+  openPicker,
+  openPagePicker,
+  createPageViaPagePicker,
+  docText,
+} from "../fixtures/actions.ts";
 import {
   expect,
   gotoSilverBulletPage,
@@ -217,5 +225,81 @@ test.describe("extension-assisted editing", () => {
       await page.request.get(`${sbServer.url}/.fs/Review.md`)
     ).text();
     expect(saved).not.toMatch(/<!--|-->/);
+  });
+});
+
+test.describe("YHWH Cloud note editing", () => {
+  test.use({ spaceFiles: { "index.md": "Sun\nMoon" } });
+
+  test("palette and switcher have distinct shortcuts, and a new note lands on disk", async ({
+    sbPage: page,
+    sbServer,
+  }) => {
+    const editor = page.locator("#sb-editor .cm-content");
+    await editor.click();
+    await openPicker(page, `${mod}+p`, "Command");
+    await closePicker(page);
+    await openPagePicker(page);
+    await closePicker(page);
+    await page.keyboard.press(`${mod}+Alt+n`);
+    const prompt = page.locator(".sb-prompt-input");
+    await prompt.fill("Daily/Sunrise");
+    await prompt.press("Enter");
+    await expect(page.locator(".yc-tabs [aria-current=page]")).toHaveText(
+      "Sunrise",
+    );
+    await expect(editor).toBeFocused();
+    await page.keyboard.insertText("Dawn");
+    await waitForPersistedContent(sbServer, "Daily/Sunrise.md", "Dawn");
+    expect(
+      await readFile(join(sbServer.spaceDir, "Daily", "Sunrise.md"), "utf8"),
+    ).toBe("Dawn");
+  });
+
+  test("format tools preserve selection and Tab advances from link to destination", async ({
+    sbPage: page,
+    sbServer,
+  }) => {
+    await selectText(page, "Sun");
+    const bar = page.getByRole("toolbar", { name: "Format note" });
+    const bold = bar.getByRole("button", { name: "Bold", exact: true });
+    await bold.click();
+    await expect.poll(() => docText(page)).toBe("**Sun**\nMoon");
+    await bold.click();
+    await expect.poll(() => docText(page)).toBe("Sun\nMoon");
+    await page.keyboard.press(`${mod}+k`);
+    await expect.poll(() => docText(page)).toBe("[Sun]()\nMoon");
+    await page.keyboard.insertText("https://example.org");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("!");
+    await waitForPersistedContent(
+      sbServer,
+      "index.md",
+      "[Sun](https://example.org)!\nMoon",
+    );
+  });
+
+  test("typed Markdown markers surround selections, lists toggle, fences close", async ({
+    sbPage: page,
+    sbServer,
+  }) => {
+    await selectText(page, "Sun");
+    await page.keyboard.type("**");
+    await expect.poll(() => docText(page)).toBe("**Sun**\nMoon");
+    await selectText(page, "**Sun**\nMoon");
+    await page.keyboard.press(shiftChord("7"));
+    await expect.poll(() => docText(page)).toBe("1. **Sun**\n2. Moon");
+    await page.keyboard.press(shiftChord("7"));
+    await expect.poll(() => docText(page)).toBe("**Sun**\nMoon");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("```");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("echo hello");
+    await waitForPersistedContent(
+      sbServer,
+      "index.md",
+      "**Sun**\nMoon\n```\necho hello\n```",
+    );
   });
 });

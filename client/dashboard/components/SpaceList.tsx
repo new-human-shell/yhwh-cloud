@@ -56,6 +56,7 @@ export function SpaceList({
       <a class="sb-space-link sb-management-row-target" href={rowHref(space)}>
         <span class="sb-management-row-main">
           {space.name}
+          <Icon name="folder" size={19} />
           {space.canOpen === false && <Badge>Manage only</Badge>}
           {admin && (
             <SearchBadge
@@ -150,19 +151,19 @@ export function SpaceList({
   return (
     <div>
       <header class="sb-management-heading">
-        <h1>Spaces</h1>
+        <h1>/home</h1>
         {admin && (
           <a class="sb-button sb-button-primary" href={dashboardUrl("/new")}>
-            New space
+            New directory
           </a>
         )}
       </header>
       <SaveConfirmation scope="space" />
       <Input
         class="sb-management-filter"
-        aria-label="Filter spaces"
+        aria-label="Filter directories"
         aria-controls="spaces-list"
-        placeholder="Filter spaces…"
+        placeholder="Filter directories…"
         value={filter}
         onInput={(event) => {
           setFilter(event.currentTarget.value);
@@ -175,13 +176,13 @@ export function SpaceList({
       {loaded && spaces.length === 0 && (
         <p>
           {admin
-            ? "No spaces yet — create your first space."
+            ? "No directories yet — create your first directory."
             : // Unlisted spaces are left out, so this may not mean "no access".
-              "No spaces in your list yet."}
+              "No directories in your list yet."}
         </p>
       )}
       {loaded && spaces.length > 0 && matching.length === 0 && (
-        <p>No matching spaces.</p>
+        <p>No matching directories.</p>
       )}
       <ul id="spaces-list" class="sb-space-list sb-management-list">
         {filtered.map((space, index) => (

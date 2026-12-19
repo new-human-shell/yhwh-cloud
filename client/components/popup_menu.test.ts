@@ -337,3 +337,14 @@ test("pointing at another row while a submenu has focus refocuses its row, not t
   expect(menus()).toHaveLength(1);
   expect(document.activeElement).toBe(row);
 });
+
+test("rows inside settings keep the actions menu in the active dialog", () => {
+  const dialog = document.createElement("dialog");
+  document.body.append(dialog);
+  const button = anchor();
+  dialog.append(button);
+  dialog.showModal();
+  openPopupMenu(button, entries);
+  expect(dialog.querySelector('[role="menu"]')).toBeTruthy();
+  dialog.close();
+});

@@ -8,7 +8,7 @@ import { LoginForm } from "./LoginForm.tsx";
 
 export function Login({
   onDone,
-  title = "SilverBullet",
+  title = "YHWH Cloud",
 }: {
   onDone: (username: string) => void;
   title?: string;
@@ -45,7 +45,7 @@ export function Login({
             busy={busy}
             showSharedComputer
             clientEncryption={globalThis.isSecureContext}
-            clientEncryptionHint="Applied when you open a space, you will be requested to reauthenticate (for secure key exchange)."
+            clientEncryptionHint="Sign in again when opening a directory to unlock its offline copy."
             initialClientEncryption={!!localStorage.getItem("enableEncryption")}
             onSubmit={({
               username,

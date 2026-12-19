@@ -115,8 +115,8 @@ end
 
 command.define {
   name = "Share: Page",
-  key = "Ctrl-p",
-  mac = "Cmd-p",
+  key = "Ctrl-Alt-p",
+  mac = "Cmd-Alt-p",
   run = function()
     local ok, ret = pcall(share.sharePage)
     if not ok and ret == "Not configured" then

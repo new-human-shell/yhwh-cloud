@@ -235,6 +235,7 @@ export type Action =
  */
 export type BootConfig = {
   spaceFolderPath: string;
+  spaceName?: string;
   shareOwnerId: string;
   indexPage: string;
   readOnly: boolean;

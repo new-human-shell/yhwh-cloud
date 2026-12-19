@@ -4,7 +4,7 @@ tags: guide
 Let’s create a page and get familiar with the markdown you’ll use to write in SilverBullet.
 
 # Creating a page
-In your space, press **Cmd-k** on macOS or **Ctrl-k** on Windows/Linux to open the [[Page Picker]] (or click the book icon in the top navigation bar).
+In your space, press **Cmd-o** on macOS or **Ctrl-o** on Windows/Linux to open the [[Page Picker]] (or click the book icon in the top navigation bar).
 
 The Page Picker serves two purposes:
 1. Navigating to _existing_ pages

@@ -105,7 +105,7 @@ function GrantEditor({
       {state && (
         <>
           <fieldset>
-            <legend>Spaces it can use</legend>
+            <legend>Directories it can use</legend>
             {state.spaces.length === 0 && (
               <p>You cannot open any space on this server.</p>
             )}
@@ -237,7 +237,7 @@ export function ConnectedApps({
               <tr>
                 <th>App</th>
                 {mode === "admin" && <th>User</th>}
-                <th>Spaces</th>
+                <th>Directories</th>
                 <th>Last used</th>
                 <th>Actions</th>
               </tr>

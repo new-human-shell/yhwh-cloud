@@ -1,0 +1,35 @@
+// Shared with the login, /home, panel documents and the pre-boot editor.
+@use "dark_palette" as dark;
+:where(html:not([data-sb-scheme]), html[data-sb-theme="Library/Std/Themes/Everforest Dark"]) {
+  @include dark.dark-palette;
+  color-scheme: dark;
+  --root-background-color: #2d353b;
+  --root-color: #d3c6aa;
+  --panel-background-color: #272e33;
+  --top-background-color: #232a2e;
+  --modal-background-color: #2d353b;
+  --ui-surface-border-color: #3d484d;
+  --ui-accent-color: #a7c080;
+  --ui-accent-contrast-color: #232a2e;
+  --ui-accent-text-color: #a7c080;
+  --subtle-color: #9da9a0;
+  --subtle-background-color: #343f44;
+  --link-color: #83c092;
+  --link-invalid-color: #e67e80;
+  --link-missing-color: #e69875;
+  --meta-color: #859289;
+  --meta-subtle-color: #7a8478;
+  --editor-code-color: #83c092;
+  --editor-code-number-color: #d699b6;
+  --editor-code-variable-color: #7fbbb3;
+  --editor-code-string-color: #a7c080;
+  --editor-code-atom-color: #e69875;
+  --editor-code-typename-color: #dbbc7f;
+  --editor-heading-color: #e6d9bd;
+  --editor-caret-color: #dbbc7f;
+  --tone-warning: #dbbc7f;
+  --tone-danger: #e67e80;
+  --tone-info: #7fbbb3;
+  --tone-success: #a7c080;
+  --sb-yc-art: url("wadi-el-hol.png");
+}

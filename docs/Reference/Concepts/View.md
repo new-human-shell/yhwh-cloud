@@ -19,11 +19,11 @@ The same widget can appear in a `${…}` expression inside a page *or* be docked
 * `view.define` dock: a named view placed by your space or a library. Readers can move or close it, and the choice is remembered.
 
 # Built-in views
-* [[Page Picker]]: `Cmd-k`/`Ctrl-k`. The whole space as a modal list, most recently opened first.
+* [[Page Picker]]: `Cmd-o`/`Ctrl-o`. The whole space as a modal list, most recently opened first.
 * [[Command Palette]]: `Cmd-/`/`Ctrl-/`. What you ran most recently first, each row showing its key binding.
 * **Anchor picker**: type `$` into the page picker. Every [[Markdown/Anchor]] in the space, with the line it sits on.
 * **Tag picker** — `Ctrl-Alt-t`, or `#` from the page picker. Every tag, with how many things carry it. Opens as a modal by default. It can move to either sidebar or the bottom panel.
-* ${widgets.commandButton("Navigate: Tree")}: `Cmd-o`/`Ctrl-o`, or `Cmd-Shift-o`/`Ctrl-Shift-o`. The space as a tree in the left sidebar, following the editor as you navigate. Drag rows to move pages, hover or select a row for rename/delete/new-page buttons, `Space` to peek at a row without leaving the panel.
+* ${widgets.commandButton("Navigate: Tree")}: `Cmd-Shift-o`/`Ctrl-Shift-o`. The space as a tree in the left sidebar, following the editor as you navigate. Drag rows to move pages, hover or select a row for rename/delete/new-page buttons, `Space` to peek at a row without leaving the panel.
 * ${widgets.commandButton("Navigate: Table of Contents")}: the current page’s headers as a tree, fully expanded and live as you type. Opens in the right sidebar by default. Use its dock menu (see [[#The dock menu]]) to move it to the top or bottom of the page, another panel, or a modal -- the choice is remembered from then on.
 * ${widgets.commandButton("Navigate: Linked Mentions")}: every other page that links to the one you’re on, with a snippet of surrounding context. Docks at the bottom of the page by default, open. See [[Linked Mention]].
 * ${widgets.commandButton("Navigate: Linked Tasks")}: incomplete tasks whose inherited links include the page you’re on, including tasks on that same page. Docks at the top of the page by default, open. In a writable space, tick a task’s checkbox right in the widget and the new state is written back to the page the task lives on. See [[Linked Tasks]].

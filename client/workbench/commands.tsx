@@ -77,6 +77,13 @@ export function registerWorkbenchCommands(
     key: "Ctrl-Alt-j",
     mac: "Cmd-Alt-j",
     run: async () => {
+      const settings = document.querySelector<HTMLDialogElement>(
+        "dialog.yh-settings[open]",
+      );
+      if (settings) {
+        settings.close();
+        return;
+      }
       if ((await toggleView(WORKBENCH_VIEW)) === "closed") {
         client.focus();
         return;
@@ -138,7 +145,6 @@ export function registerWorkbenchCommands(
     run: async () => {
       const runtime = await loadWorkbenchRuntime(client);
       runtime.openConfiguration("configuration");
-      await showView(WORKBENCH_VIEW, { segment: "Configuration" });
       return false;
     },
   });
@@ -153,7 +159,6 @@ export function registerWorkbenchCommands(
     run: async () => {
       const runtime = await loadWorkbenchRuntime(client);
       runtime.openConfiguration("keyBindings");
-      await showView(WORKBENCH_VIEW, { segment: "Configuration" });
       return false;
     },
   });

@@ -44,6 +44,7 @@ import {
   profileMenuHeader,
   profileMenuLabel,
 } from "./components/profile_button.tsx";
+import { Ribbon, NoteTabs, FormatBar, Status } from "./components/cloud.tsx";
 import { TopBar } from "./components/top_bar.tsx";
 import { installKeyboardViewport } from "./lib/keyboard_viewport.ts";
 import { markupButtons, markupSurfaces } from "./lib/markup_buttons.ts";
@@ -494,7 +495,13 @@ export class MainUI {
         <div
           className={navSlots[slot] ? "sb-nav-spacer" : "panel"}
           style={{ flex: mode }}
-        />
+        >
+          {slot === "lhs" && (
+            <span className="yc-directory-name">
+              {client.bootConfig.spaceName ?? "Files"}
+            </span>
+          )}
+        </div>
       );
     };
     const navDockSignature = (["lhs", "rhs"] as const)
@@ -605,6 +612,8 @@ export class MainUI {
             }}
           />
         )}
+        <Ribbon client={client} />
+        <NoteTabs client={client} path={viewState.current?.path} />
         <TopBar
           pageName={
             !viewState.current ? "" : getNameFromPath(viewState.current.path)
@@ -768,7 +777,10 @@ export class MainUI {
           {viewState.panels.lhs.mode !== undefined && (
             <Panel config={viewState.panels.lhs} editor={client} slot="lhs" />
           )}
-          <div id="sb-editor" />
+          <div class="yc-document">
+            <FormatBar client={client} />
+            <div id="sb-editor" />
+          </div>
           {viewState.panels.rhs.mode !== undefined && (
             <Panel config={viewState.panels.rhs} editor={client} slot="rhs" />
           )}
@@ -814,6 +826,7 @@ export class MainUI {
             <Panel config={viewState.panels.bhs} editor={client} slot="bhs" />
           </div>
         ) : null}
+        <Status client={client} />
         {markupSurfaces(client).mobile && (
           <KeyboardBar
             client={client}

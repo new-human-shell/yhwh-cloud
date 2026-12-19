@@ -19,7 +19,7 @@ export function ServerSettingsView({
     primaryUrl: string | null;
     serverName: string;
   }>();
-  const [serverName, setServerName] = useState("SilverBullet");
+  const [serverName, setServerName] = useState("YHWH Cloud");
   const [primaryUrl, setPrimaryUrl] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export function ServerSettingsView({
     void adminApi("GET", "server-config")
       .then((value) => {
         setConfig(value);
-        setServerName(value.serverName ?? "SilverBullet");
+        setServerName(value.serverName ?? "YHWH Cloud");
         setPrimaryUrl(value.primaryUrl ?? location.origin);
       })
       .catch(handleError);

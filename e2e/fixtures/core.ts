@@ -29,8 +29,7 @@ export const mod = platform() === "darwin" ? "Meta" : "Control";
 
 /**
  * Full redo chord, per the "Editor: Redo" binding in editor_commands.ts:
- * Cmd-Shift-z on macOS, Ctrl-y elsewhere. `${mod}+Shift+z` is NOT a redo
- * anywhere but macOS -- it silently does nothing on Linux.
+ * Cmd-Shift-z on macOS, Ctrl-y elsewhere. Ctrl-Shift-z is an alternate binding.
  */
 export const redoChord = platform() === "darwin" ? "Meta+Shift+z" : "Control+y";
 

@@ -32,7 +32,7 @@ SilverBullet has [[^Library/Std/Infrastructure/Share|infrastructural support]] t
 Pull and sync shares also write a `share.hash` key: the hash of the text agreed with the remote at the last pull or sync. Next time it tells which side changed since, and as it travels with the page, that works from any of your devices: nothing about a share is kept on the device. Push needs no such record: it compares the page with the remote.
 
 # Workflow
-In your writable space, open the page you want to share and run the `Share: Page` (bound to `Cmd-p`/`Ctrl-p` by default) command. This will pop up a list of enabled “Share providers”. Pick one and follow the provider-specific onboarding steps. At the end, your page will be shared and the `share.*` frontmatter keys automatically set.
+In your writable space, open the page you want to share and run the `Share: Page` (bound to `Cmd-Alt-p`/`Ctrl-Alt-p` by default) command. This will pop up a list of enabled “Share providers”. Pick one and follow the provider-specific onboarding steps. At the end, your page will be shared and the `share.*` frontmatter keys automatically set.
 
 Subsequent shares can be done simply by running the `Share: Page` command again.
 

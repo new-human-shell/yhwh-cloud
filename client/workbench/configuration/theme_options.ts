@@ -3,7 +3,7 @@ import {
   type ThemeInfo,
 } from "@silverbulletmd/silverbullet/lib/themes";
 
-export const UNSET_THEME_LABEL = "Default (follows system)";
+export const UNSET_THEME_LABEL = "Directory default";
 
 function byName(a: ThemeInfo, b: ThemeInfo): number {
   return a.displayName.localeCompare(b.displayName);

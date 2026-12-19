@@ -29,7 +29,7 @@
     <header class="sb-auth-header">
       <div class="sb-auth-brand">
         <img src="{{ assets | safe }}/logo.png" alt="" />
-        <span>SilverBullet</span>
+        <span>YHWH Cloud</span>
       </div>
       <span class="sb-auth-host">{{ space_name }}</span>
     </header>
@@ -41,7 +41,7 @@
         {% elif mcp %}
         <div class="sb-consent-heading">
           {% if logo_uri %}<img src="{{ logo_uri }}" alt="" referrerpolicy="no-referrer" />{% endif %}
-          <h1>{{ client_name }} wants to use SilverBullet as {{ username }}</h1>
+          <h1>{{ client_name }} wants to use YHWH Cloud as {{ username }}</h1>
         </div>
         {% if verified_host %}
         <p>Verified by <strong>{{ verified_host }}</strong></p>
@@ -59,7 +59,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           {% if spaces %}
           <fieldset class="sb-consent-fieldset">
-            <legend>Spaces it can use</legend>
+            <legend>Directories it can use</legend>
             <ul class="sb-consent-spaces">
               {% for space in spaces %}
               <li>

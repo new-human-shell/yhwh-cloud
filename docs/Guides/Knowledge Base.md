@@ -4,7 +4,7 @@ tags: guide
 Build a knowledge base from useful topic pages and links, then add categories and live overviews as the collection grows.
 
 # Create topic pages
-Start with subjects you want to return to. In the [[Page Picker]] (**Cmd-k / Ctrl-k**), type a title and press **Shift-Enter** to open that exact name. Write enough context that the page makes sense when opened directly.
+Start with subjects you want to return to. In the [[Page Picker]] (**Cmd-o / Ctrl-o**), type a title and press **Shift-Enter** to open that exact name. Write enough context that the page makes sense when opened directly.
 
 Keep each page focused enough that its name is useful in a sentence. You can start at the top level and add folders later. [[Guides/Best Practices]] describes the tradeoffs.
 

@@ -282,7 +282,7 @@ export function SpaceForm({
   if (!id && !starter.choice)
     return (
       <div>
-        <h1>New space</h1>
+        <h1>New directory</h1>
         <StarterPicker starter={starter} />
         <div class="row">
           <a class="sb-button" href={cancelHref}>
@@ -323,7 +323,7 @@ export function SpaceForm({
             if (section === "access" && accessSlot.dirty) {
               await accessSlot.save(id);
             }
-            notify("Space settings saved.");
+            notify("Directory settings saved.");
             onSaved(id, payload);
           } else {
             const result = await adminApi("POST", "spaces", payload);
@@ -362,7 +362,7 @@ export function SpaceForm({
         }
       }}
     >
-      {!id && <h1>New space</h1>}
+      {!id && <h1>New directory</h1>}
       {!id && (
         <StarterFields
           starter={starter}
@@ -446,7 +446,7 @@ export function SpaceForm({
             <legend>Who has access</legend>
             <p class="sb-help-text">
               Note: write members can also author scripts (Space Lua, install
-              libraries and plugs) that run for anyone who opens this space.
+              libraries and plugs) that run for anyone who opens this directory.
             </p>
             <div class="sb-access-row sb-access-public">
               <span class="sb-access-who">Public (not signed in)</span>
@@ -465,13 +465,13 @@ export function SpaceForm({
             </div>
             {access === "read" && (
               <Alert variant="info">
-                Anyone can read this space without signing in. Page history and
-                revisions stay members-only.
+                Anyone can read this directory without signing in. Page history
+                and revisions stay members-only.
               </Alert>
             )}
             {access === "write" && !readOnly && (
               <Alert variant="warning">
-                Anyone on the internet can read AND EDIT this space without
+                Anyone on the internet can read AND EDIT this directory without
                 signing in. Only use for auth-proxy or VPN deployments.
               </Alert>
             )}
@@ -530,8 +530,8 @@ export function SpaceForm({
             )}
             {readOnly && (
               <p class="sb-help-text">
-                Write access is suspended while this space is frozen. Checked
-                permissions are kept for when it is unfrozen.
+                Write access is suspended while this directory is frozen.
+                Checked permissions are kept for when it is unfrozen.
               </p>
             )}
           </fieldset>
@@ -540,7 +540,7 @@ export function SpaceForm({
               checked={readOnly}
               onChange={(e) => setReadOnly(e.currentTarget.checked)}
             />{" "}
-            Freeze this space
+            Freeze this directory
             <span class="sb-help-text">
               Nobody can write, including admins.
             </span>
@@ -627,8 +627,8 @@ export function SpaceForm({
             />{" "}
             Enable shell commands
             <span class="sb-help-text">
-              For added security, leave shell off unless this space needs to run
-              server commands.
+              For added security, leave shell off unless this directory needs to
+              run server commands.
             </span>
           </label>
           {/* Only meaningful while shell commands are on, so it appears with
@@ -680,14 +680,14 @@ export function SpaceForm({
       </div>
       {id && section === "general" && (
         <div class="sb-danger-zone">
-          <h3>Remove space</h3>
+          <h3>Remove directory</h3>
           <p class="sb-help-text">
-            Remove this space from the server. Its files stay on disk unless you
-            also delete them.
+            Remove this directory from the server. Its files stay on disk unless
+            you also delete them.
           </p>
           <CheckboxField
             label="Also delete all my files"
-            hint="Permanently deletes the space's folder and everything in it. This cannot be undone."
+            hint="Permanently deletes the directory and everything in it. This cannot be undone."
             checked={deleteFiles}
             onChange={(e) =>
               setDeleteFiles((e.target as HTMLInputElement).checked)
@@ -721,7 +721,7 @@ export function SpaceForm({
               }
             }}
           >
-            Remove space
+            Remove directory
           </Button>
         </div>
       )}

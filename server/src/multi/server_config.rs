@@ -124,7 +124,7 @@ fn default_runtime_idle_timeout() -> u64 {
 }
 
 pub fn default_server_name() -> String {
-    "SilverBullet".into()
+    "YHWH Cloud".into()
 }
 
 impl Default for ServerConfig {

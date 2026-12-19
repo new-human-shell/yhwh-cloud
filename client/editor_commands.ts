@@ -1,3 +1,6 @@
+import { parseToRef } from "@silverbulletmd/silverbullet/lib/ref";
+import { folderName } from "@silverbulletmd/silverbullet/lib/resolve";
+import { advanceLinkField } from "./codemirror/editing/markdown_input.ts";
 import { indentMoreWithBlockquote } from "./codemirror/editing/blockquote_indent.ts";
 import {
   acceptCompletion,
@@ -327,7 +330,7 @@ export function registerEditorCommands(
 
   hook.registerCommand({
     name: "Editor: Cursor Line Up",
-    key: ["ArrowUp", "Ctrl-p"],
+    key: "ArrowUp",
     mac: "ArrowUp",
     requireEditor: "page",
     disableInVim: true,
@@ -502,6 +505,7 @@ export function registerEditorCommands(
     run: async () => {
       const v = view();
       if (acceptCompletion(v)) return true;
+      if (advanceLinkField(v)) return true;
       return indentMoreWithBlockquote({ state: v.state, dispatch: v.dispatch });
     },
   });
@@ -528,7 +532,7 @@ export function registerEditorCommands(
   });
   hook.registerCommand({
     name: "Editor: Redo",
-    key: "Ctrl-y",
+    key: ["Ctrl-y", "Ctrl-Shift-z"],
     mac: "Cmd-Shift-z",
     requireMode: "rw",
     requireEditor: "page",
@@ -561,8 +565,8 @@ export function registerEditorCommands(
 
   hook.registerCommand({
     name: "Open Command Palette",
-    key: "Ctrl-/",
-    mac: "Cmd-/",
+    key: ["Ctrl-p", "Ctrl-/"],
+    mac: ["Cmd-p", "Cmd-/"],
     menu: { location: "file", group: "3_palette", label: "Command Palette..." },
     opensInput: true,
     run: async () => {
@@ -572,8 +576,8 @@ export function registerEditorCommands(
   });
   hook.registerCommand({
     name: "Navigate: Page Picker",
-    key: "Ctrl-k",
-    mac: "Cmd-k",
+    key: "Ctrl-o",
+    mac: "Cmd-o",
     menu: [
       { location: "file", group: "1_new", order: 2, label: "Open Page..." },
       { location: "navigate", group: "2_picker", order: 1, label: "Page..." },
@@ -644,9 +648,40 @@ export function registerEditorCommands(
     },
   });
   hook.registerCommand({
+    name: "Page: New",
+    key: ["Ctrl-n", "Ctrl-Alt-n"],
+    mac: ["Cmd-n", "Cmd-Alt-n"],
+    requireMode: "rw",
+    opensInput: true,
+    menu: { location: "file", group: "1_new", order: 0, label: "New Note…" },
+    run: async () => {
+      const folder = folderName(client.currentPath());
+      const name = (
+        await client.ui.prompt("New note", folder ? `${folder}/` : "")
+      )?.trim();
+      if (!name) return;
+      const ref = parseToRef(name);
+      if (
+        !ref ||
+        ref.meta ||
+        ref.details ||
+        !ref.path.endsWith(".md") ||
+        ref.path.endsWith("/.md")
+      ) {
+        client.ui.flashNotification(
+          "Enter a note name, optionally prefixed with a folder",
+          "error",
+        );
+        return;
+      }
+      // Existing names open the note. A new file is written on the first edit.
+      await client.navigate(ref);
+    },
+  });
+  hook.registerCommand({
     name: "Editor: New Window",
-    key: "Ctrl-n",
-    mac: "Cmd-n",
+    key: "Ctrl-Shift-n",
+    mac: "Cmd-Shift-n",
     run: async () => {
       globalThis.open(
         location.href,

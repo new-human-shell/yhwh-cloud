@@ -217,3 +217,17 @@ describe("read-only editor", () => {
     ).toEqual({ result: false, dispatched: false });
   });
 });
+
+describe("opening code fences", () => {
+  test("pairs fences, preserving the character, width, language and indentation", () => {
+    expect(runEnter("```js|^|")).toBe("```js\n|^|\n```");
+    expect(runEnter("  ~~~~|^|")).toBe("  ~~~~\n  |^|\n  ~~~~");
+    expect(runEnter("> ```|^|")).toBe("> ```\n> |^|\n> ```");
+  });
+
+  test("leaves existing blocks, inline code and closing fences alone", () => {
+    expect(runEnter("```js|^|\ncode\n```")).toBe(false);
+    expect(runEnter("```js\ncode\n```|^|")).toBe(false);
+    expect(runEnter("Use ```|^|")).toBe(false);
+  });
+});

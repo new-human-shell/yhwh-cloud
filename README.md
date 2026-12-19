@@ -1,3 +1,32 @@
+# YHWH Cloud
+
+Open a directory. Write Markdown. Link notes with `[[double brackets]]`. The files belong to you.
+
+```sh
+npm ci
+make build-rs
+./yhwh-cloud ~/Notes
+```
+
+Build with Node 24, npm, stable Rust and a C toolchain. The launcher uses Python 3.10+ and opens a loopback-only editor. An empty directory gets two editable examples. Your notes and attachments stay in the chosen folder. The search index and local settings for the server live under `$XDG_STATE_HOME/yhwh-cloud` (normally `~/.local/state/yhwh-cloud`). Use a trusted, single-user computer for this unauthenticated local mode. Use `--no-browser` to print the address or `--port` to change ports.
+
+For a multi-user server, run `./yhwh-cloud server ./data` and finish account setup locally before putting it behind HTTPS. Open **/home** to choose a directory. A regular login keeps an offline copy after initial sync. Open that directory directly when offline. Edits sync back to regular files in the server directory. Shared computer sessions skip offline storage. A separate local folder is independent of hosted directories.
+
+| Action | Shortcut |
+| --- | --- |
+| New note | Ctrl+N or Ctrl+Alt+N |
+| Quick switcher | Ctrl+O |
+| Commands | Ctrl+P |
+| Settings | Ctrl+, |
+| Link | Ctrl+K |
+| Source / live preview | Ctrl+Alt+E |
+
+Use Cmd on macOS. The left ribbon opens the graph, daily journal, templates, tags, libraries, data and scripts. Use the right-hand buttons for backlinks, linked tasks and the outline. The toolbar formats selected text. Settings keeps its own searchable list of key bindings. The Workbench can still dock alongside a note.
+
+[Android build and download](android/README.md) · [SilverBullet upstream](https://github.com/silverbulletmd/silverbullet) · [Storage and sync](docs/Features/Sync.md)
+
+## Upstream documentation
+
 ![GitHub Repo stars](https://img.shields.io/github/stars/silverbulletmd/silverbullet)
 ![Docker Pulls](https://img.shields.io/docker/pulls/zefhemel/silverbullet)
 ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/silverbulletmd/silverbullet/total)

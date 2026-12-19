@@ -175,7 +175,7 @@ test("without a model the box points to Settings → Search", async () => {
 test("without indexes there is nothing to rebuild", async () => {
   api.getSpaceSearch.mockResolvedValue(info([]));
   await mount();
-  expect(root.textContent).toContain("Search isn't available for this space.");
+  expect(root.textContent).toContain("Search isn't available for this directory.");
   expect(button()).toBeUndefined();
 });
 

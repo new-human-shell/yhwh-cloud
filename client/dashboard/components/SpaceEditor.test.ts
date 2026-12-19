@@ -175,7 +175,7 @@ test("saving an extension section calls only its slot, and takes the value it re
   expect(
     [...root.querySelectorAll<HTMLAnchorElement>("a[href*='/garden']")]
       .map((a) => a.textContent?.trim())
-      .filter((label) => label && !label.startsWith("Open space")),
+      .filter((label) => label && !label.startsWith("Open directory")),
   ).toEqual([
     "General",
     "Access",

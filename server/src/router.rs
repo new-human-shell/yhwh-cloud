@@ -155,7 +155,14 @@ async fn require_authorization(
     let preset = req
         .extensions()
         .get::<crate::auth::authorizer::Forwarded>()
-        .map(|f| f.outcome());
+        .map(|f| f.outcome())
+        // DAV authenticates once per HTTP request, then uses the exact same
+        // file routes as the editor. It has not yet traversed a mount.
+        .or_else(|| {
+            req.extensions()
+                .get::<crate::multi::dav::Account>()
+                .map(|a| a.outcome())
+        });
     let outcome = match (preset, state.authorizer.clone()) {
         (Some(preset), _) => Some(preset),
         (None, None) => Some(AuthOutcome::trusted()),

@@ -25,6 +25,20 @@ Use Cmd on macOS. The left ribbon opens the graph, daily journal, templates, tag
 
 [Android build and download](android/README.md) · [SilverBullet upstream](https://github.com/silverbulletmd/silverbullet) · [Storage and sync](docs/Features/Sync.md)
 
+## Network login
+
+In YHWH Cloud for Android, enter the server domain and tap **Continue**. Use the same username and password as in the browser. Tap the server name to switch, or **Account** for your profile. Updates keep the last directory so offline startup still works.
+
+In the web directory chooser open **Connect from Files**. In Nemo press **Ctrl+L** and paste the address starting with `davs://`. Other WebDAV clients use the HTTPS address, for example `https://notes.example.org/dav/`. Choose a generic WebDAV connection. A successful sign-in shows the account's folders. Open one and edit the Markdown files in place. Keep your own local directory or the browser's offline copy for disconnected work. A WebDAV mount needs a connection.
+
+### Run the file service
+
+Set `primaryUrl` to the HTTPS origin in server.json. Run the server on a private interface behind a reverse proxy that preserves Host, sets X-Forwarded-Proto to https, and passes WebDAV methods and headers. Enable the route on the account server with `YHWH_WEBDAV=1 ./yhwh-cloud server DATA`. Reserve `/dav/` for this service. The loopback directory launcher stays independent.
+
+The file service uses the server's local account passwords, login throttling, membership and path permissions. It exposes plain single-prefix directories without nested mounts. Names follow the URL prefixes. Dot files, internal Git history and bundled library files stay out of the listing. Transfers are limited to 64 MiB per file. COPY needs a new name. Move within one directory tree, and copy via a local folder to transfer between roots. A move copies the destination first and only removes the matching source revision. Interrupted moves can leave both copies. Locks coordinate WebDAV clients during a server run. Web editor changes can still arrive while a file is open.
+
+After building, run `python3 scripts/test-webdav.py` to test a disposable account server. Pass a different server binary as the first argument if needed.
+
 ## Upstream documentation
 
 ![GitHub Repo stars](https://img.shields.io/github/stars/silverbulletmd/silverbullet)

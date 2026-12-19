@@ -37,6 +37,7 @@ import { Login } from "./Login.tsx";
 import { ProfileView } from "./ProfileView.tsx";
 import { SpaceEditor } from "./SpaceEditor.tsx";
 import { SpaceList } from "./SpaceList.tsx";
+import { FilesConnection } from "./FilesConnection.tsx";
 import { DashboardProfileMenu } from "./DashboardProfileMenu.tsx";
 import { UpdateNotice } from "./UpdateNotice.tsx";
 import { NewUser, UserDetail, UserList } from "./UsersView.tsx";
@@ -77,7 +78,10 @@ const SCREENS: {
 } = {
   spaces: {
     view: ({ auth, onUnauthorized }) => (
-      <SpaceList admin={auth.admin} onUnauthorized={onUnauthorized} />
+      <>
+        <SpaceList admin={auth.admin} onUnauthorized={onUnauthorized} />
+        <FilesConnection username={auth.username} />
+      </>
     ),
     admin: false,
     nav: "spaces",

@@ -34,3 +34,44 @@ body.sb-standalone {
     h1 { font-family: monospace; font-weight: 500; }
   }
 }
+
+.sb-management .yc-files-connection {
+  margin-top: 1rem;
+  padding-inline: 1rem;
+  border-radius: var(--ui-radius-xl);
+  border: 1px solid var(--ui-surface-border-color);
+  background: color-mix(in srgb, var(--panel-background-color) 95%, transparent);
+  overflow-wrap: anywhere;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 48px;
+    font-weight: 600;
+    cursor: pointer;
+    &::-webkit-details-marker { display: none; }
+    .sb-icon-wrap { color: var(--ui-accent-color); }
+    .sb-icon-wrap:last-child { margin-left: auto; }
+  }
+  &[open] summary .sb-icon-wrap:last-child { transform: rotate(180deg); }
+
+  p { margin: 0 0 1rem; max-width: 65ch; }
+  code { color: var(--ui-accent-text-color); user-select: all; }
+  .yc-files-label {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--subtle-color);
+    [role="status"] { color: var(--ui-accent-text-color); }
+  }
+  .sb-copy-field {
+    margin: .3rem 0 1rem;
+    padding-left: .75rem;
+    border-radius: var(--ui-radius-md);
+    background: var(--top-background-color);
+    pre { font-size: 13px; margin: 0; padding-block: .4rem; user-select: all; }
+    .sb-copy-button { opacity: 1; width: 44px; height: 44px; color: var(--ui-accent-color); }
+  }
+}

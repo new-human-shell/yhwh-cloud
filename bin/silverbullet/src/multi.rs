@@ -415,9 +415,17 @@ pub async fn build_multi_stack(
         users: users.clone(),
         default_idle_secs: session.session_idle_secs,
     });
-    let mut router = build_main_router(manager, Some(dashboard), crate::VERSION.to_string())
-        .merge(silverbullet_server::handlers::central_auth::router(central))
-        .merge(mcp);
+    let dav = !accountless && std::env::var("YHWH_WEBDAV").as_deref() == Ok("1");
+    let mut router =
+        build_main_router(manager.clone(), Some(dashboard), crate::VERSION.to_string())
+            .merge(silverbullet_server::handlers::central_auth::router(central))
+            .merge(mcp);
+    if dav {
+        router = router.merge(silverbullet_server::multi::dav::router(
+            manager,
+            central_login.clone(),
+        ));
+    }
     if let Some((clients, grants)) = mcp_stores {
         spawn_client_gc(clients.clone(), grants.clone());
         let state = Arc::new(McpOAuthState {

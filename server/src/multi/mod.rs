@@ -7,6 +7,7 @@ pub mod admin_api;
 pub mod config;
 pub mod dashboard;
 pub mod data_root;
+pub mod dav;
 pub mod dispatch;
 pub mod git_connection;
 pub mod instance;

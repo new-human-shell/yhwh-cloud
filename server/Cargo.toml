@@ -8,6 +8,8 @@ publish = false
 workspace = true
 
 [dependencies]
+dav-server = { version = "0.12.1", default-features = false }
+bytes = "1"
 silverbullet-server-common = { path = "../server-common" }
 silverbullet-server-merge = { path = "../server-merge" }
 silverbullet-server-search = { path = "../server-search" }

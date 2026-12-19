@@ -736,8 +736,8 @@ a.sb-tab.sb-active { color: var(--ui-accent-text-color); }
 .sb-checkbox-field-line .sb-checkbox { flex: 0 0 auto; margin: 0; }
 .sb-checkbox-field-line label { margin: 0; }
 .sb-checkbox-field > .sb-help-text { display: block; margin: 0.3rem 0 0 1.5rem; }
-.sb-password-field { position: relative; display: flex; align-items: center; width: 100%; }
-.sb-password-field > .sb-input { width: 100%; padding-right: 4.5rem; }
+.sb-password-field { min-width: 0; position: relative; display: flex; align-items: center; width: 100%; }
+.sb-password-field > .sb-input { min-width: 0; width: 100%; padding-right: 4.5rem; }
 .sb-password-field > .sb-button { position: absolute; right: 4px; border: 0; background: transparent; color: inherit; padding: 4px 8px; }
 .sb-badge-group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; }
 .sb-button-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 36px; height: 36px; padding: 6px; text-decoration: none; }

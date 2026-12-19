@@ -112,7 +112,7 @@ async fn runtime_origin(
     forward_to_space(&instance, &instance.prefix, req).await
 }
 
-fn primary_host_matches(primary: &str, headers: &HeaderMap) -> bool {
+pub(super) fn primary_host_matches(primary: &str, headers: &HeaderMap) -> bool {
     let Ok(url) = reqwest::Url::parse(primary) else {
         return false;
     };
@@ -124,7 +124,7 @@ fn primary_host_matches(primary: &str, headers: &HeaderMap) -> bool {
         .is_ok_and(|request| request.origin() == url.origin())
 }
 
-fn same_origin_request(primary: Option<&str>, headers: &HeaderMap) -> bool {
+pub(super) fn same_origin_request(primary: Option<&str>, headers: &HeaderMap) -> bool {
     if let Some(site) = headers.get("sec-fetch-site") {
         if !matches!(site.to_str().ok(), Some("same-origin" | "none")) {
             return false;

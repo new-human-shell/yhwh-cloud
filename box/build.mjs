@@ -1,13 +1,23 @@
 import { build } from "esbuild";
-import { mkdirSync, copyFileSync, readdirSync, readFileSync } from "node:fs";
+import { compile } from "sass";
+import {
+  mkdirSync, copyFileSync, readdirSync, readFileSync, writeFileSync,
+} from "node:fs";
 const out = "dist/box";
 mkdirSync(out, { recursive: true });
 for (const name of readdirSync("box/fonts"))
   copyFileSync("box/fonts/" + name, out + "/" + name);
 for (const name of ["favicon.svg", "wadi-el-hol.png", "sinai.png"])
   copyFileSync("client/images/" + name, out + "/" + name);
-for (const name of ["index.html", "box.css"])
-  copyFileSync("box/" + name, out + "/" + name);
+// Use the same offline Inter faces and Unicode ranges as the web editor.
+for (const name of readdirSync("client/fonts"))
+  if (name.startsWith("InterVariable-") || name === "LICENSE-Inter.txt")
+    copyFileSync("client/fonts/" + name, out + "/" + name);
+copyFileSync("box/index.html", out + "/index.html");
+writeFileSync(
+  out + "/box.css",
+  compile("client/styles/_inter.scss").css + "\n" + readFileSync("box/box.css", "utf8"),
+);
 const snippets = Object.fromEntries(
   readdirSync("box/snippets")
     .filter((f) => f.endsWith(".css"))

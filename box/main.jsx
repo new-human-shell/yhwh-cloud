@@ -827,7 +827,7 @@ function Workspace() {
             page={page}
             actions={actions}
             live={prefs.live !== "off"}
-            spellcheck={prefs.spelling !== "off"}
+            spellcheck={prefs.spelling === "on"}
           />
         )}
       </section>
@@ -889,15 +889,15 @@ function Row({ name, info, children }) {
     </div>
   );
 }
-function Toggle({ name, info, id }) {
+function Toggle({ name, info, id, enabled = prefs[id] !== "off" }) {
   return (
     <Row name={name} info={info}>
       <button
         class="toggle"
         role="switch"
         aria-label={name}
-        aria-checked={prefs[id] !== "off"}
-        onClick={() => setting(id, prefs[id] === "off" ? "on" : "off")}
+        aria-checked={enabled}
+        onClick={() => setting(id, enabled ? "off" : "on")}
       />
     </Row>
   );
@@ -915,6 +915,11 @@ function Boxes() {
           </button>
         </Row>
       ))}
+      <Row name="Connected clouds" info="Manage sync for all your boxes.">
+        <button class="minor" onClick={() => settingsPage("Sync")}>
+          Manage
+        </button>
+      </Row>
       <Row
         name="Open a folder"
         info="Use existing files in place. Choose /mnt/horeb if you’ve set it up."
@@ -962,6 +967,86 @@ async function publication() {
     throw Error("Start with an empty box for publication.");
   store.connect = url;
   settingsPage("Sync");
+}
+// Account metadata is local. A disconnected drive or an unreachable
+// server must not prevent removing a connection from the list.
+function ConnectedClouds({ busy, setBusy }) {
+  const [others, setOthers] = useState([]);
+  const [pending, confirm] = useState(null);
+  const [message, report] = useState("");
+  useEffect(() => {
+    let gone = false;
+    const load = async (b) => {
+      const remote = await forBox(b.id)("connection");
+      return remote && { ...b, ...remote };
+    };
+    Promise.allSettled(store.boxes.filter((b) => b.id !== box.id).map(load))
+      .then((results) => {
+        if (gone) return;
+        setOthers(results.map((r) => r.value).filter(Boolean));
+        if (results.some((r) => r.status === "rejected"))
+          report("Some saved connections could not be read.");
+      });
+    return () => {
+      gone = true;
+    };
+  }, [box.id]);
+  async function disconnect(id) {
+    setBusy(true);
+    report("");
+    try {
+      // Use the same lock as sync. Keep the local folder, unsynced edits
+      // and reconciliation history so reconnecting is safe.
+      await forBox(id)("connect", { url: "" });
+      if (id === box.id) {
+        clearTimeout(syncTimer);
+        connection = null;
+        store.connect = null;
+      }
+      Object.assign(status(id), { icon: "hard-drive", label: "Local only" });
+      setOthers((rows) => rows.filter((b) => b.id !== id));
+      confirm(null);
+      update();
+    } catch (e) {
+      report(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rows = connection ? [{ ...box, ...connection }, ...others] : others;
+  if (!rows.length && !message) return null;
+  return (
+    <>
+      <h3>Connected clouds</h3>
+      {rows.map(({ id, name, url, user }) => (
+        <div key={id}>
+          <Row name={name + " · " + user} info={url}>
+            <button
+              class="minor"
+              aria-label={"Remove cloud from " + name}
+              disabled={busy || (id === box.id && status(id).running)}
+              onClick={() => confirm(id)}
+            >
+              Remove
+            </button>
+          </Row>
+          {pending === id && (
+            <div class="disconnect">
+              <p>
+                Stop syncing <b>{name}</b> and forget its sign-in on this device?
+                Local files, unsynced edits and server files will stay in place.
+              </p>
+              <button disabled={busy} onClick={() => confirm(null)}>Cancel</button>
+              <button class="minor" disabled={busy} onClick={() => disconnect(id)}>
+                Disconnect
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+      {message && <p role="alert">{message}</p>}
+    </>
+  );
 }
 function Cloud() {
   const [busy, setBusy] = useState(false);
@@ -1037,21 +1122,9 @@ function Cloud() {
               Sign in
             </button>
           </Row>
-          <button
-            disabled={job.running}
-            onClick={async () => {
-              const io = call;
-              await io("connect", { url: "" });
-              if (io !== call) return;
-              connection = null;
-              await syncNow();
-              update();
-            }}
-          >
-            Disconnect
-          </button>
         </>
       )}
+      <ConnectedClouds busy={busy} setBusy={setBusy} />
       {(!connection || job.icon === "cloud-off" || connection.temporary) && (
         <form onSubmit={connect}>
           <h3>Connect to a cloud</h3>
@@ -1443,7 +1516,11 @@ function Settings() {
                 info="Reveal Markdown syntax on the active line."
                 id="live"
               />
-              <Toggle name="Spellcheck" id="spelling" />
+              <Toggle
+                name="Spellcheck"
+                id="spelling"
+                enabled={prefs.spelling === "on"}
+              />
               <Toggle name="Formatting toolbar" id="toolbar" />
               <Row name="Readable line length">
                 <select

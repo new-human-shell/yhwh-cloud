@@ -12,8 +12,10 @@
     sans-serif;
 
   --font-text:
-    "Noto Serif",
-    "Noto Serif Hebrew",
+    "Inter",
+    system-ui,
+    "Noto Sans",
+    "Noto Sans Hebrew",
     "Noto Sans Phoenician",
     "Noto Sans Old Italic",
     "Noto Sans Old Persian",
@@ -21,7 +23,7 @@
     "Noto Sans Imperial Aramaic",
     "Noto Sans Cuneiform",
     "Noto Sans Egyptian Hieroglyphs",
-    serif;
+    sans-serif;
 
   --font-monospace:
     "Noto Sans Mono",

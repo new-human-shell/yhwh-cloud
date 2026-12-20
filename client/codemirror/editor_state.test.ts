@@ -89,6 +89,9 @@ test("page mode retains Markdown parsing and wrapping", () => {
     "# Heading",
     false,
   );
+  expect(state.facet(EditorView.contentAttributes)).toContainEqual(
+    expect.objectContaining({ spellcheck: "false" }),
+  );
   expect(syntaxTree(state).topNode.name).toBe("Document");
   expect(syntaxTree(state).toString()).toContain("ATXHeading1");
   expect(buildPageExtensions(client, "Example")).toContain(

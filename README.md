@@ -37,6 +37,11 @@ a scheduled job about every 15 minutes, subject to battery restrictions.
 Tap the lower-right icon for details. The server
 records Git history. Local-only boxes use ordinary files and a trash folder.
 
+To stop syncing a box, open **Settings → Sync → Connected clouds**.
+Choose **Remove** beside its name and confirm **Disconnect**. The app forgets
+the sign-in on this device. Local files, offline edits, server files and
+other connections stay in place.
+
 Sync compares local size and modification time and the server's strong
 ETag with the previous pair. If both changed, the server version is kept
 as a sibling named `(cloud conflict …)` before the local copy is uploaded.
@@ -76,7 +81,10 @@ live on
 toolbar on
 ```
 
-Set `spelling` or `art` to `off` to disable them. Use `snippet.ld off` to
+Notes use Inter by default. Live preview draws Markdown rules such as
+`---` and reveals the source when you edit that line. Spellcheck starts off.
+Enable it in **Settings → Editor** or set `spelling on` in the settings file.
+Set `art off` to hide the artwork. Use `snippet.ld off` to
 disable heading colors. Both installed apps include the styles under
 `box/snippets/`. Put additional CSS in `.obsidian/snippets/` or
 `.yhwh/snippets/`, then choose **Appearance → Reload**. Later names win.

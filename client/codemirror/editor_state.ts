@@ -293,7 +293,7 @@ export function buildPageExtensions(
       ],
     }),
     EditorView.contentAttributes.of({
-      spellcheck: "true",
+      spellcheck: String(client.config.get("spelling", false)),
       autocorrect: "on",
       autocapitalize: "on",
     }),

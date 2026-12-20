@@ -1,0 +1,62 @@
+name: Android preview
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            box/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install Android SDK components
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          echo "PREVIEW_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
+      - name: Install and test the bundled editor
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          make test-box test-box-ui
+      - name: Test and build the unsigned preview
+        working-directory: android
+        run: ./gradlew -PpreviewCode="$PREVIEW_CODE" testReleaseUnitTest lintRelease assembleRelease
+      - name: Check the preview APK
+        run: |
+          cp android/build/outputs/apk/release/yhwh-cloud-release-unsigned.apk preview.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/aapt2" dump badging preview.apk > badging.txt
+          grep -F "package: name='com.thedynamiclinker.yhwh.cloud.preview' versionCode='$PREVIEW_CODE'" badging.txt
+          grep -Fx "application-label:'YHWH Cloud Preview'" badging.txt
+          grep -F "launchable-activity: name='com.thedynamiclinker.yhwh.cloud.BoxActivity'" badging.txt
+          "$tools/zipalign" -c 4 preview.apk
+          if "$tools/apksigner" verify preview.apk > verify.txt 2>&1; then
+            echo 'Expected an unsigned preview APK' >&2
+            exit 1
+          fi
+          grep -F 'DOES NOT VERIFY' verify.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-preview
+          path: preview.apk
+          if-no-files-found: error
+          compression-level: 0

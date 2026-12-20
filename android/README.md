@@ -10,6 +10,20 @@ Place local CSS in `.obsidian/snippets/` or `.yhwh/snippets/`. Files with the sa
 
 **Box settings** edits the box’s `.yhwh/settings`. **Global settings** edits `.config/yhwh-cloud/settings` under the Android app’s private files directory. Device-specific credentials are encrypted using Android Keystore and stay outside the boxes. The sync history stays in local WebView storage. The file editor, network transfers and remote website use separate paths so a slow server cannot delay local typing or saving.
 
+**Settings → Sync → Connected clouds** lists the connections across your boxes.
+Choose **Remove** and confirm **Disconnect** to forget a sign-in while keeping
+both copies and any pending local edits. The editor uses Inter by default and
+shows horizontal rules as you edit. Turn spellcheck on in Editor settings.
+
+## Preview updates
+
+A push to `master` tests and builds YHWH Cloud Preview. The site publisher
+signs successful Android builds and updates the download. Preview has its own
+app data and can coexist with YHWH Cloud. Keep your original installation for
+its private boxes. Sync or copy your notes before changing apps. Use only one
+syncing client on the same local folder. Future previews update in place.
+Run `./gradlew -PpreviewCode=101 assembleRelease` for a local unsigned preview.
+
 ## Open the remote copy
 
 Use **Settings → Sync → Web editor → Open** or long-press the app icon and select **Choose server**. The chooser defaults to `yhwhs.cloud`. Previous websites, cookies and cached notebooks survive an upgrade. Sign in through the server’s normal login page. This view uses its own WebView without access to the local box bridge. On upgrades, let pending changes in the old web editor sync before linking the corresponding local box.

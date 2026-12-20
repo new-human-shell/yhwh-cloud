@@ -22,10 +22,15 @@ try {
       const boxes = [
         { id: "a", name: "Horeb", path: "/mnt/horeb" },
         { id: "b", name: "Documentation", path: "/docs" },
+        { id: "c", name: "Letters", path: "/letters" },
       ];
+      window.accounts = {
+        b: { url: "https://example.org/dav/docs/", user: "test" },
+        c: { url: "https://example.org/dav/mail/", user: "test" },
+      };
       const text = {
         "index.md":
-          "# The burning bush\n\nFollow [[Exodus]] up the mountain.\n\n## Things to bring\n\n- [x] Staff\n- [ ] Sandals",
+          "---\ntitle: Moses\n---\n\n# The burning bush\n\nFollow [[Exodus]] up the mountain.\n\n---\n\n## Things to bring\n\n- [x] Staff\n- [ ] Sandals\n\n***\n\n_ _ _\n\nHeading\n---\n\n```\n---\n```",
         "Exodus.md":
           "---\nauthor: Anonymous\n---\n# Exodus\n\nFrom [[index#This|here]]",
         "drafts/Hidden.md": "Not ready",
@@ -38,7 +43,7 @@ try {
             case "boxes":
               return { boxes, active: "a", global: "" };
             case "list":
-              return args.box === "b"
+              return args.box !== "a"
                 ? []
                 : Object.entries(text).map(([path, t]) => ({
                     path,
@@ -48,9 +53,12 @@ try {
             case "settings":
               return "";
             case "connection":
-              return args.box === "a"
-                ? null
-                : { url: "https://example.org/dav/docs/", user: "test" };
+              return window.accounts[args.box] ?? null;
+            case "connect":
+              if (args.url)
+                window.accounts[args.box] = { user: args.user, url: args.url };
+              else delete window.accounts[args.box];
+              return;
             case "snippets":
               return [
                 {
@@ -90,7 +98,30 @@ try {
       }),
       ["rgb(226, 104, 105)", "static"],
     );
+    const editor = page.getByLabel("Edit note");
+    const rules = editor.locator(".cm-hr");
+    assert.equal(await editor.getAttribute("spellcheck"), "false");
+    assert.equal(await rules.count(), 3);
+    assert.equal(
+      await rules.first().evaluate((el) =>
+        getComputedStyle(el, "::after").borderTopWidth),
+      "1px",
+    );
+    assert.equal(
+      await editor.evaluate(async (el) => {
+        await document.fonts.ready;
+        return getComputedStyle(el).fontFamily.includes("Inter") &&
+          [...document.fonts].some((font) =>
+            font.family === "Inter" && font.status === "loaded");
+      }),
+      true,
+    );
     await snap("editor");
+    await rules.first().click();
+    await editor.locator(".cm-hr-source").waitFor();
+    assert.equal(await rules.first().textContent(), "---");
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await rules.first().textContent(), "");
     await page.getByLabel("Complete task").click();
     await page.waitForFunction(() => window.written.length === 1);
     assert.match(
@@ -121,6 +152,17 @@ try {
       await page.evaluate(() => window.config),
       "snippet.My%20style off\n",
     );
+    await section("Editor");
+    const spelling = modal.getByRole("switch", { name: "Spellcheck" });
+    assert.equal(await spelling.getAttribute("aria-checked"), "false");
+    await spelling.click();
+    assert.equal(await editor.getAttribute("spellcheck"), "true");
+    assert.match(await page.evaluate(() => window.config), /spelling on/);
+    await spelling.click();
+    assert.equal(await editor.getAttribute("spellcheck"), "false");
+    await modal.getByRole("switch", { name: "Live preview" }).click();
+    assert.equal(await editor.locator(".cm-hr-source").count(), 3);
+    assert.equal(await rules.first().textContent(), "---");
     await section("Publish");
     await modal.getByText("Publish selected notes", { exact: true }).click();
     assert.equal(
@@ -143,9 +185,35 @@ try {
     assert.deepEqual(written, [
       ["b", "Exodus.md", null, "# Exodus\n\nFrom [[index#This|here]]"],
     ]);
+    await section("Sync");
+    await snap("connections");
+    await button("Remove cloud from Documentation");
+    await button("Cancel");
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.accounts)), ["b", "c"]);
+    await button("Remove cloud from Documentation");
+    await button("Disconnect");
+    await modal.getByRole("button", { name: "Remove cloud from Documentation" })
+      .waitFor({ state: "hidden" });
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.accounts)), ["c"]);
+    assert.equal(await page.evaluate(() => window.written.length), 1);
+    await modal.getByLabel("WebDAV box URL").fill("https://example.org/dav/notes/");
+    await modal.getByLabel("Username").fill("owner");
+    await modal.getByLabel("Password").fill("offline-test");
+    await button("Connect and sync");
+    await button("Remove cloud from Horeb");
+    await button("Disconnect");
+    await modal.getByText("Genesis · Local only").waitFor();
+    assert.deepEqual(await page.evaluate(() => Object.keys(window.accounts)), ["c"]);
+    assert.equal(await page.evaluate(() => window.written.length), 1);
+    await page.keyboard.press("Escape");
+    await editor.click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.insertText("---");
+    await rules.first().waitFor();
+    assert.equal(await rules.count(), 1);
     assert.deepEqual(errors, []);
     console.log(
-      "Snippets, settings and reviewed publish passed at " + width + "px",
+      "Editor, cloud removal and reviewed publish passed at " + width + "px",
     );
     await page.close();
   }

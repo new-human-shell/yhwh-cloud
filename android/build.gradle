@@ -11,14 +11,25 @@ android {
         applicationId 'com.thedynamiclinker.yhwh.cloud'
         minSdk 26
         targetSdk 36
-        versionCode 4
-        versionName '2.1'
+        versionCode 5
+        versionName '2.2'
         testInstrumentationRunner "com.thedynamiclinker.yhwh.cloud.BridgeTest"
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Opt in to an independent install and data directory for preview releases.
+if (providers.gradleProperty('previewCode').isPresent()) {
+    def code = providers.gradleProperty('previewCode').get().toInteger()
+    if (code < 1) throw new GradleException('previewCode must be positive')
+    android.buildTypes.release.applicationIdSuffix = '.preview'
+    android.sourceSets.release.res.srcDir('src/preview/res')
+    androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+        variant.outputs.each { it.versionCode.set(code) }
     }
 }
 

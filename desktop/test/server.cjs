@@ -164,6 +164,7 @@ async function testServer({ binary, settings, page, folder, home }) {
       await fs.readFile(path.join(space, "First.md"), "utf8"),
       /offline edit/,
     );
+    await settings.getByRole("button", { name: /^Remove cloud from/ }).click();
     await settings
       .getByRole("button", { name: "Disconnect", exact: true })
       .click();

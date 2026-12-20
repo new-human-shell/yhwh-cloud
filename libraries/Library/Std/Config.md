@@ -210,6 +210,13 @@ config.set("fonts.available.system-mono", {
   name = "System mono", family = "ui-monospace, Menlo, monospace", kind = "mono",
 })
 
+config.define("spelling", {
+  description = "Use the browser’s spelling suggestions in Markdown notes.",
+  type = "boolean",
+  default = false,
+  ui = { category = "Editor", label = "Spellcheck" },
+})
+
 config.define("autoCloseBrackets", {
   description = "Type the opening characters that should insert their matching brackets. Leave empty to turn this off.",
   ui = { category = "Editor", label = "Auto-close brackets", priority = 3 },

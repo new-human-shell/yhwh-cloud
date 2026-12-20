@@ -17,7 +17,11 @@ import {
 import { searchKeymap } from "@codemirror/search";
 import { autocompletion } from "@codemirror/autocomplete";
 import { markdown } from "@codemirror/lang-markdown";
-import { syntaxHighlighting, HighlightStyle } from "@codemirror/language";
+import {
+  syntaxHighlighting,
+  syntaxTree,
+  HighlightStyle,
+} from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { GFM } from "@lezer/markdown";
 import MarkdownIt from "markdown-it";
@@ -78,8 +82,21 @@ class Task extends WidgetType {
     return input;
   }
 }
+// Markdown's parser treats the opening YAML delimiter as a thematic break.
+// Keep both delimiters editable and leave one standalone rule at the top valid.
+function frontmatterEnd(doc) {
+  if (doc.lines < 3 || doc.line(1).text !== "---") return 0;
+  let number = 1;
+  for (const text of doc.iterLines(2)) {
+    number++;
+    if (text === "---") return doc.line(number).to;
+  }
+  return 0;
+}
 function links(view, live) {
   const marks = [];
+  const tree = syntaxTree(view.state);
+  let headerEnd;
   for (const { from, to } of view.visibleRanges) {
     for (let p = from; p <= to; ) {
       const line = view.state.doc.lineAt(p);
@@ -94,6 +111,20 @@ function links(view, live) {
             Decoration.replace({}).range(line.from + a, line.from + b),
           );
       };
+      // The parser distinguishes horizontal rules from Setext headings,
+      // literal dashes in code, and ordinary list items.
+      const node = tree.resolve(line.to, -1);
+      if (
+        node.name === "HorizontalRule" &&
+        node.from >= (headerEnd ??= frontmatterEnd(view.state.doc))
+      ) {
+        marks.push(
+          Decoration.line({
+            class: live && !active ? "cm-hr" : "cm-hr cm-hr-source",
+          }).range(line.from),
+        );
+        hide(node.from - line.from, node.to - line.from);
+      }
       const task =
         live && !active && line.text.match(/^(\s*)[-*+] \[([ xX])\](?=\s|$)/);
       if (task) {
@@ -168,7 +199,8 @@ export function Editor({ page, actions, live, spellcheck }) {
             u.viewportChanged ||
             u.docChanged ||
             u.selectionSet ||
-            u.focusChanged
+            u.focusChanged ||
+            syntaxTree(u.startState) !== syntaxTree(u.state)
           )
             this.decorations = links(u.view, live);
         }

@@ -49,11 +49,11 @@ jobs:
           adb install -r cloud.apk
           adb shell input keyevent 224
           adb shell wm dismiss-keyguard
-          adb shell wm size 720x3100
-          adb shell wm density 190
+          adb shell wm size 720x1960
+          adb shell wm density 230
           adb shell dumpsys package "$pkg" | grep -E 'versionName|versionCode|primaryCpuAbi' || true
           adb logcat -c
-          trap 'adb logcat -d AndroidRuntime:E ActivityTaskManager:I chromium:I DEBUG:E libc:F "*:S" | tail -n 70' EXIT
+          trap 'adb logcat -d ActivityManager:I AndroidRuntime:E ActivityTaskManager:I chromium:I cr_AwContents:I cr_ChildProcessConn:I DEBUG:E libc:F "*:S" | tail -n 120; adb shell dumpsys activity exit-info $pkg | head -55' EXIT
           python3 - <<'PY'
           import os,re,time,subprocess,xml.etree.ElementTree as ET
           pkg='com.thedynamiclinker.yhwh.cloud.preview'
@@ -92,14 +92,14 @@ jobs:
                           found=phrase.lower() in s.lower() if partial else s==phrase or s.startswith(phrase+',')
                           if not found: continue
                           x,y,r,b=map(int,re.findall(r'-?\d+',node.get('bounds')))
-                          if not click or (r>x and b>y):
+                          if not click or (r>x and b>y and y<1900 and b>110):
                               print('Tap' if click else 'Found',phrase,x,y,r,b,flush=True)
                               if click:
                                   shell('input','tap',(x+r)//2,(y+b)//2)
                                   time.sleep(1.9)
                               return
                   if scroll and attempt>0 and seen:
-                      w,h=map(int,re.findall(r'\d+',shell('wm','size'))[:2])
+                      w,h=720,1960
                       shell('input','swipe',w//2,int(h*.73),w//2,int(h*.38),500)
               print([ln for ln in shell('dumpsys','window','windows').splitlines() if 'Focus' in ln], flush=True)
               raise RuntimeError((phrase,seen[:55]))
@@ -116,12 +116,12 @@ jobs:
           launch()
           open_workshop('Connect agent')
           wait('Continue with ChatGPT')
-          wait('Forest desk',True,partial=True)
-          wait('Add to YHWH Cloud',True,partial=True)
+          wait('Forest desk',True,partial=True,scroll=True)
+          wait('Add to YHWH Cloud',True,partial=True,scroll=True)
           wait('Forest tools',partial=True)
           launch()
           open_workshop('Forest tools')
-          wait('Enable Forest desk',True,partial=True)
+          wait('Enable Forest desk',True,partial=True,scroll=True)
           shell('input','keyevent','4')
           time.sleep(1.5)
           shell('input','keyevent','4')

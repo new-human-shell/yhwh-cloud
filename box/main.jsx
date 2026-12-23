@@ -1,3 +1,4 @@
+import { AgentButton, AgentWelcome, available, display, observeAgent, openAgent } from "./agent.jsx";
 import { render } from "preact";
 import { memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -78,7 +79,7 @@ const close = () => show(null);
 const openUrl = (url) => request("open", { url });
 const remoteUrl = () => new URL(connection?.url || defaultUrl).origin + "/home";
 function apply() {
-  prefs = settings(store.global + "\n" + config);
+  prefs = display(settings(store.global + "\n" + config));
   document.documentElement.style.setProperty(
     "--size",
     Math.min(32, Math.max(12, Number(prefs.size) || 18)) + "px",
@@ -441,6 +442,7 @@ const commands = [
   ["command", "Commands", () => show("commands"), "P"],
   ["search", "Search all notes", () => show("search"), "Shift+F"],
 ];
+if (available) commands.push(["command", "Agent workshop", openAgent]);
 function noteCommands() {
   if (!page) return [];
   const rows = [];
@@ -710,6 +712,13 @@ function Welcome() {
       <div class="eyebrow">
         {mode()} · {box.name}
       </div>
+      {available ? <AgentWelcome Icon={Icon}
+        heading={connected() ? "Mo. The b*sh is burning." : "Dave. I’m in the box."}
+        description={connected() ? status(box.id).label : "Your notes live here, on this device."}
+        sync={connected() ? "Sync settings" : "Connect to a cloud"}
+        actions={{home:fresh, places:()=>settingsPage("Boxes"), sync:()=>settingsPage("Sync"),
+          settings:()=>settingsPage("Editor"), search:()=>show("search"), commands:()=>show("commands"),
+          outline:commands[4][2], agent:openAgent}}/> : <>
       <h1>
         {connected() ? "Mo. The b*sh is burning." : "Dave. I’m in the box."}
       </h1>
@@ -728,6 +737,7 @@ function Welcome() {
         <Icon name="cloud" />{" "}
         {connected() ? "Sync settings" : "Connect to a cloud"}
       </button>
+      </>}
     </section>
   );
 }
@@ -794,6 +804,7 @@ function Workspace() {
             action={noteCommands()[0][2]}
           />
         )}
+        {page && <AgentButton compact/>}
         <Tool
           icon="more-horizontal"
           label="More"
@@ -1481,6 +1492,7 @@ function Settings() {
           <div class="space" />
           <Tool cls="mobile" label="Close settings" icon="x" action={close} />
         </header>
+        <AgentButton/>
         {groups.map(([icon, label]) => (
           <Tool
             icon={icon}
@@ -2078,6 +2090,7 @@ mobile.addEventListener("change", () => {
 });
 async function main() {
   store = await request("boxes");
+  observeAgent(() => { if (box) { apply(); update(); } });
   await switchBox(store.active, true);
   for (const b of store.boxes) if (b.id !== box.id) run(b.id, hooks);
   const all = () => store.boxes.forEach((b) => run(b.id, hooks));

@@ -58,3 +58,9 @@ Use `make key` once for a new distribution only. Keep both files in `~/.local/sh
     make publish
 
 The last command publishes a separate APK Worker at /yhwh/android/yhwh-cloud.apk and compares its bytes with the local release. It needs a configured Wrangler account, curl and the [the-third-mountain publisher](https://github.com/thedynamiclinker/the-third-mountain/blob/master/bin/publish-apk). Pass `PUBLISHER=/path/to/bin/publish-apk` when building outside Root.
+
+## Agent workshop
+
+Tap **Connect agent** on Welcome or the settings list, or **▣** while editing a note. Choose **Forest desk** for a local preview and add it to restyle the editor. To undo a change, reopen the workshop and turn it off under **My snippets**. A snippet can add local tools, adjust editor appearance, and change Welcome shortcuts. Use **Export all** and **Import** to transfer these tools between YHWH Cloud devices. Exports include the data entered into tools.
+
+An eligible ChatGPT account can design tools from a request. Review the proposal before applying it. The workshop runs separately from the notebook editor, the remote website, and WebDAV. It never reads the box or sync data. Only enter text in requests that you intend to share. Account limits and credits apply.

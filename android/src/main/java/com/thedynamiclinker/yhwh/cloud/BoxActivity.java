@@ -127,7 +127,12 @@ public final class BoxActivity extends Activity {
         JSONObject args = arguments == null ? new JSONObject() : arguments;
         Runnable action = () -> {
             try {
-                if (method.equals("server")) {
+                if (method.equals("agent")) {
+                    startActivity(new Intent(this, app.optagent.AgentActivity.class));
+                } else if (method.equals("agentStyle")) {
+                    reply(id, new JSONObject(app.optagent.SettingsAdapter.read(this)), null);
+                    return;
+                } else if (method.equals("server")) {
                     startActivity(new Intent(this, CloudActivity.class).setAction(getPackageName() + ".SERVER"));
                 } else if (method.equals("open")) {
                     Uri uri = Uri.parse(args.getString("url"));
@@ -146,7 +151,7 @@ public final class BoxActivity extends Activity {
                 reply(id, null, null);
             } catch (Exception error) { reply(id, null, error); }
         };
-        if (method.equals("server") || method.equals("open") || method.equals("create") && args.optBoolean("pick"))
+        if (method.equals("agent") || method.equals("server") || method.equals("open") || method.equals("create") && args.optBoolean("pick"))
             runOnUiThread(action);
         else if (method.equals("dav")) network.execute(action);
         else disk.execute(action);
@@ -203,6 +208,11 @@ public final class BoxActivity extends Activity {
     @Override protected void onStop() {
         visible--;
         super.onStop();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.refreshAgentStyle?.()", null);
     }
 
     @Override protected void onPause() {

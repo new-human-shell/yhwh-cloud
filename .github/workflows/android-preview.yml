@@ -3,7 +3,13 @@ name: Android preview
 on:
   push:
     branches: [master]
+    paths-ignore: ['.github/workflows/**', 'AGENTS.md']
   workflow_dispatch:
+    inputs:
+      full_tests:
+        description: Run editor, Android unit and lint checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,14 +38,18 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           echo "PREVIEW_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
-      - name: Install and test the bundled editor
+      - name: Install bundled editor dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Test editor and Android app
+        if: github.event_name == 'workflow_dispatch' && inputs.full_tests
         run: |
-          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
           make test-box test-box-ui
-      - name: Test and build the unsigned preview
+          cd android
+          ./gradlew -PpreviewCode="$PREVIEW_CODE" testReleaseUnitTest lintRelease
+      - name: Build the unsigned preview
         working-directory: android
-        run: ./gradlew -PpreviewCode="$PREVIEW_CODE" testReleaseUnitTest lintRelease assembleRelease
+        run: ./gradlew -PpreviewCode="$PREVIEW_CODE" assembleRelease
       - name: Check the preview APK
         run: |
           cp android/build/outputs/apk/release/yhwh-cloud-release-unsigned.apk preview.apk

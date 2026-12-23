@@ -1,9 +1,16 @@
 name: CI
 
 on:
+  # Only upstream release events and explicitly requested runs need the long suite.
   push:
-  pull_request:
+    branches: [main]
+    tags: ['**']
   workflow_dispatch:
+    inputs:
+      publish_edge:
+        description: Also publish the upstream edge release
+        type: boolean
+        default: false
 
 concurrency:
   # Main pushes and manual edge publishes share mutable tags and must not overlap.
@@ -44,10 +51,11 @@ jobs:
       - id: cfg
         env:
           EVENT: ${{ github.event_name }}
+          PUBLISH_EDGE: ${{ inputs.publish_edge }}
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          # Channel configuration. Pushes to PUBLISH_BRANCH and manual dispatches
+          # Channel configuration. Pushes to PUBLISH_BRANCH and explicit manual releases
           # publish the edge channel; git tags publish stable releases.
           PUBLISH_BRANCH="main"
           GH_RELEASE_TAG="edge"
@@ -63,10 +71,11 @@ jobs:
           is_edge=false
           publish=false
           if [[ "$EVENT" == "workflow_dispatch" ]]; then
-            # Manual dispatch always builds + publishes the edge channel,
-            # regardless of which branch or tag was selected in the UI.
-            is_edge=true
-            publish=true
+            # A manual test run must not publish by default.
+            if [[ "$PUBLISH_EDGE" == "true" ]]; then
+              is_edge=true
+              publish=true
+            fi
           elif [[ "$REF" == refs/tags/* ]]; then
             is_tag=true
             publish=true

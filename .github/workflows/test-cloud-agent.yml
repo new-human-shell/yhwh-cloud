@@ -1,0 +1,138 @@
+name: Check YHWH Cloud on Android after publication
+on:
+  push:
+    branches: [test/android-2.3-agent]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - name: Check the signed preview on both domains
+        run: |
+          set -euo pipefail
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
+          public=https://thedynamiclinker.com/yhwh/android/yhwh-cloud.apk
+          alternate=https://ld0.org/yhwh/android/yhwh-cloud.apk
+          for i in $(seq 1 31); do
+            curl --retry 3 -fsS "$public" -o cloud.apk
+            "$tools/apksigner" verify --print-certs cloud.apk > cert.txt
+            grep -F "certificate SHA-256 digest: e4a6f2322a08ee47fa791f3e9ed82a7b8e95deb29b7ff3c43517f08e34fec2d0" cert.txt
+            "$tools/aapt" dump badging cloud.apk > info.txt
+            grep -F "package: name='com.thedynamiclinker.yhwh.cloud.preview'" info.txt
+            if grep -Fq "versionCode='102' versionName='2.3'" info.txt; then
+              curl --retry 3 -fsS "$alternate" -o alias.apk
+              if cmp cloud.apk alias.apk; then break; fi
+            elif grep -Fq "versionCode='101'" info.txt; then
+              cp cloud.apk previous.apk
+            else
+              exit 1
+            fi
+            sleep 35
+          done
+          grep -F "versionCode='102' versionName='2.3'" info.txt
+          cmp cloud.apk alias.apk
+          sha256sum cloud.apk alias.apk
+          if ! test -w /dev/kvm; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          cat > test.sh <<'TEST'
+          set -euo pipefail
+          pkg=com.thedynamiclinker.yhwh.cloud.preview
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 || test "$(adb shell getprop ro.boot.qemu | tr -d '\r')" = 1
+          adb shell svc power stayon true
+          adb shell input keyevent 82
+          sleep 8
+          if test -s previous.apk; then adb install previous.apk; fi
+          adb install -r cloud.apk
+          adb shell input keyevent 224
+          adb shell wm dismiss-keyguard
+          adb shell wm size 720x3100
+          adb shell wm density 190
+          adb shell dumpsys package "$pkg" | grep -E 'versionName|versionCode|primaryCpuAbi' || true
+          adb logcat -c
+          trap 'adb logcat -d AndroidRuntime:E ReactNativeJS:E ReactNative:E DEBUG:E libc:F "*:S" | tail -n 70' EXIT
+          python3 - <<'PY'
+          import os,re,time,subprocess,xml.etree.ElementTree as ET
+          pkg='com.thedynamiclinker.yhwh.cloud.preview'
+          path='/data/local/tmp/test-yhwh-agent.xml'
+          def adb(*args):
+              return subprocess.check_output(['adb', *map(str,args)],timeout=40,stderr=subprocess.DEVNULL).decode().strip()
+          def shell(*args):
+              return adb('shell', *args)
+          def launch():
+              shell('am','force-stop',pkg)
+              print(shell('am','start','-W','-n',pkg+'/com.thedynamiclinker.yhwh.cloud.BoxActivity'),flush=True)
+          def wait(phrase,click=False,scroll=False,partial=False):
+              seen=[]
+              for attempt in range(12):
+                  time.sleep(.65)
+                  try:
+                      dump=shell('uiautomator','dump',path)
+                      root=ET.fromstring(adb('exec-out','cat',path))
+                  except (ET.ParseError,subprocess.SubprocessError) as ex:
+                      if attempt % 4==0: print('Hierarchy is not yet ready',ex,flush=True)
+                      continue
+                  seen=[]
+                  nodes=sorted(root.iter('node'),key=lambda n: (n.get('clickable')!='true',not n.get('class','').endswith('Button')))
+                  if attempt in [1,5,12]:
+                      print('Looking for',phrase, 'in',set(n.get('package') for n in nodes),
+                            [n.get('text','')[:65] for n in nodes if n.get('text')][:8],flush=True)
+                  for node in nodes:
+                      if node.get('package')=='android' and node.get('text')=='Wait' and node.get('clickable')=='true':
+                          x,y,r,b=map(int,re.findall(r'-?\d+',node.get('bounds')))
+                          shell('input','tap',(x+r)//2,(y+b)//2);break
+                      if node.get('package')!=pkg:continue
+                      for key in ['text','content-desc']:
+                          s=node.get(key,'')
+                          if not s: continue
+                          seen.append(s[:80])
+                          found=phrase.lower() in s.lower() if partial else s==phrase or s.startswith(phrase+',')
+                          if not found: continue
+                          x,y,r,b=map(int,re.findall(r'-?\d+',node.get('bounds')))
+                          if not click or (r>x and b>y):
+                              print('Tap' if click else 'Found',phrase,x,y,r,b,flush=True)
+                              if click:
+                                  shell('input','tap',(x+r)//2,(y+b)//2)
+                                  time.sleep(1.9)
+                              return
+                  if scroll and attempt>0 and seen:
+                      w,h=map(int,re.findall(r'\d+',shell('wm','size'))[:2])
+                      shell('input','swipe',w//2,int(h*.73),w//2,int(h*.38),500)
+              print([ln for ln in shell('dumpsys','window','windows').splitlines() if 'Focus' in ln], flush=True)
+              raise RuntimeError((phrase,seen[:55]))
+          
+          launch()
+          wait('Connect agent', True, partial=True)
+          wait('Continue with ChatGPT')
+          wait('Forest desk',True,partial=True)
+          wait('Add to YHWH Cloud',True,partial=True)
+          wait('Forest tools',partial=True)
+          launch()
+          wait('Forest tools',True,partial=True)
+          wait('Enable Forest desk',True,partial=True)
+          shell('input','keyevent','4')
+          time.sleep(1.5)
+          shell('input','keyevent','4')
+          time.sleep(1.5)
+          wait('Connect agent',partial=True)
+          launch()
+          wait('Connect agent',partial=True)
+          print('Passed Cloud workshop, Forest desk, restart and toggle-off persistence.',flush=True)
+          PY
+          if adb logcat -d -b crash | grep -F "Process: $pkg,"; then exit 1; fi
+          TEST
+      - name: Exercise the published APK on a disposable emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          ram-size: 4096M
+          disable-spellchecker: true
+          disable-animations: true
+          emulator-boot-timeout: 240
+          script: bash test.sh

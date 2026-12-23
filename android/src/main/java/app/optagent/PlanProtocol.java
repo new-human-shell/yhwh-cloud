@@ -64,6 +64,8 @@ final class PlanProtocol {
     static String errorCode(String body) {
         try {
             JSONObject o=new JSONObject(body);
+            JSONObject event=o.optJSONObject("response");
+            if(event!=null && event.has("error"))o=event;
             JSONObject nested=o.optJSONObject("error");
             String v=nested==null?o.optString("error",o.optString("code")):
                 nested.optString("code",nested.optString("type"));

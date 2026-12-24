@@ -7,7 +7,7 @@ const out = "dist/box";
 mkdirSync(out, { recursive: true });
 for (const name of readdirSync("box/fonts"))
   copyFileSync("box/fonts/" + name, out + "/" + name);
-for (const name of ["favicon.svg", "wadi-el-hol.png", "sinai.png"])
+for (const name of ["favicon.svg", "wadi-el-hol.png", "sinai.png", "exodus-sinai.jpg"])
   copyFileSync("client/images/" + name, out + "/" + name);
 // Use the same offline Inter faces and Unicode ranges as the web editor.
 for (const name of readdirSync("client/fonts"))

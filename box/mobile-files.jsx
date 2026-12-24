@@ -91,10 +91,10 @@ export function MobileFiles({Icon, Tool, files, recent, box, prefix, browse, go,
   </>;
 }
 
-export function MobileDock({ Tool, Sync, view, browse, places, history, create, settings }) {
+export function MobileDock({ Tool, Sync, view, home, places, history, create, settings }) {
   return <footer class="phone-dock">
     {[
-      ["folder", "~", "Home", browse, view === "browse"],
+      ["home", "~", "Home", home, view === "home"],
       ["bookmark", "cd", "Places", places, false],
       ["clock", "history", "History", history, view === "recent"],
       ["plus", "New", "New", create, false],

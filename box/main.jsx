@@ -61,6 +61,11 @@ function goDirectory(path, push = true) {
   sidebar = right = false;
   close();
 }
+function goHome() {
+  mobileView = "home";
+  sidebar = right = false;
+  close();
+}
 function rememberPath(path) {
   recent = [path, ...recent.filter(item => item !== path)].slice(0, 100);
   localStorage.setItem("recent:" + box.id, JSON.stringify(recent));
@@ -268,7 +273,9 @@ async function switchBox(id, initial = false) {
     const saved = JSON.parse(localStorage.getItem("recent:" + id) || "[]");
     recent = Array.isArray(saved) ? saved.filter(path => typeof path === "string") : [];
   } catch { recent = []; }
-  mobileView = available && list.length && !file(last) ? "browse" : "editor";
+  mobileView = available && initial ? "home" :
+    available && list.length && !file(last) ? "browse" : "editor";
+  if (mobileView === "home") sidebar = false;
   const first =
     file(last) ||
     file("index.md") ||
@@ -276,6 +283,7 @@ async function switchBox(id, initial = false) {
     list[0];
   update();
   if (first && mobileView === "editor") await open(first.path);
+  else if (!first && available) goHome();
   if (initial && store.connect) settingsPage("Sync");
   if (connection) syncNow();
   else if (!initial) status(id).label = "Local only";
@@ -737,6 +745,23 @@ function Outline() {
     </aside>
   );
 }
+function AndroidHome() {
+  const last = localStorage.getItem("last:" + box.id);
+  return <section class="cloud-home">
+    <div class="cloud-home-copy">
+      <div class="cloud-home-brand">YHWH Cloud</div>
+      <AgentWelcome Icon={Icon} heading="I left a light on in the wilderness."
+        sync={connected() ? "Sync settings" : "Connect to a cloud"}
+        actions={{home:fresh, places:()=>settingsPage("Boxes"), sync:()=>settingsPage("Sync"),
+          settings:()=>settingsPage("Editor"), search:()=>show("search"), commands:()=>show("commands"),
+          outline:commands[4][2], agent:openAgent}}/>
+      <div class="cloud-home-files">
+        <Tool icon="folder-open" label="Browse files" action={() => goDirectory("")}>Browse files</Tool>
+        {file(last) && <Tool icon="history" label={"Continue " + title(last)} action={() => open(last)}>Continue {title(last)}</Tool>}
+      </div>
+    </div>
+  </section>;
+}
 function Welcome() {
   return (
     <section class="welcome">
@@ -744,13 +769,6 @@ function Welcome() {
       <div class="eyebrow">
         {mode()} · {box.name}
       </div>
-      {available ? <AgentWelcome Icon={Icon}
-        heading={connected() ? "Mo. The b*sh is burning." : "Dave. I’m in the box."}
-        description={connected() ? status(box.id).label : "Your notes live here, on this device."}
-        sync={connected() ? "Sync settings" : "Connect to a cloud"}
-        actions={{home:fresh, places:()=>settingsPage("Boxes"), sync:()=>settingsPage("Sync"),
-          settings:()=>settingsPage("Editor"), search:()=>show("search"), commands:()=>show("commands"),
-          outline:commands[4][2], agent:openAgent}}/> : <>
       <h1>
         {connected() ? "Mo. The b*sh is burning." : "Dave. I’m in the box."}
       </h1>
@@ -769,15 +787,18 @@ function Welcome() {
         <Icon name="cloud" />{" "}
         {connected() ? "Sync settings" : "Connect to a cloud"}
       </button>
-      </>}
     </section>
   );
 }
 function Workspace() {
   const dock = available && <MobileDock Tool={Tool} Sync={Sync} view={mobileView}
-    browse={() => goDirectory("")} places={() => settingsPage("Boxes")}
+    home={goHome} places={() => settingsPage("Boxes")}
     history={() => { mobileView = "recent"; sidebar = right = false; close(); }}
     create={() => show("create")} settings={() => settingsPage(mobile.matches ? null : "Editor")} />;
+  if (available && mobileView === "home") return <main>
+    <AndroidHome/>
+    {dock}
+  </main>;
   if (available && mobileView !== "editor") return <main>
     <MobileFiles Tool={Tool} Icon={Icon} files={files} recent={recent} box={box} prefix={folder}
       browse={mobileView === "browse"} anchor={anchor} canBack={directoryIndex > 0}
@@ -860,7 +881,7 @@ function Workspace() {
       </header>
       <section class="canvas yc-document">
         {!page ? (
-          <Welcome />
+          available ? <AndroidHome/> : <Welcome />
         ) : page.unsupported ? (
           <div class="welcome">
             <Icon name="file" />
@@ -2097,11 +2118,15 @@ window.boxBack = () => {
   } else if (mobile.matches && (sidebar || right)) {
     sidebar = right = false;
     update();
+  } else if (available && mobileView === "home") {
+    const cancel = document.querySelector(".welcome-line-edit [aria-label='Cancel editing']");
+    if (!cancel) return false;
+    cancel.click();
   } else if (available && mobileView === "recent") {
     goDirectory(directories[directoryIndex], false);
   } else if (available && mobileView === "browse") {
-    if (directoryIndex === 0) return false;
-    goDirectory(directories[--directoryIndex], false);
+    if (directoryIndex === 0) goHome();
+    else goDirectory(directories[--directoryIndex], false);
   } else if (reading) {
     reading = false;
     update();

@@ -1,4 +1,5 @@
 // Presentation-only bridge. The isolated workshop cannot query the notebook.
+import { useState } from "preact/hooks";
 import { request } from "./native.mjs";
 export const available = !!window.AndroidCloud;
 export const openAgent = () => request("agent");
@@ -53,11 +54,12 @@ function part(target) {
   }
   return value;
 }
-function Control({id,order,text,click,children,primary,tag = "button",compact}) {
+function Control({id,order,text,click,children,primary,tag = "button",compact,override,after,customOnly}) {
   const p = part(id);
+  if (customOnly && !Object.keys(p).length) return null;
   if (p.visible === false && id !== "agent") return null;
   const Tag = tag;
-  const name = p.title || text;
+  const name = override ?? (p.title || text);
   const style = {
     color:p.color, backgroundColor:p.background, borderColor:p.borderColor,
     borderWidth:p.borderWidth ?? (p.borderColor ? 1 : undefined),
@@ -72,21 +74,42 @@ function Control({id,order,text,click,children,primary,tag = "button",compact}) 
   return <Tag class={"agent-control" + (primary ? " primary" : "") + (id === "agent" ? " agent-launch" : "")}
     style={compact ? undefined : style} onClick={click}
     aria-label={click && [name,p.subtitle].filter(Boolean).join(", ")}>
-    {compact ? "▣" : <>{p.icon || children}<span>{name}
+    {compact ? "▣" : <>{p.icon || children}<span style={id === "title" ? {color:p.color} : undefined}>{name}
       {p.subtitle && <small style={{fontSize:p.subtitleSize,color:p.subtitleColor}}>{p.subtitle}</small>}
-    </span></>}
+    </span>{after}</>}
   </Tag>;
 }
 export function AgentButton({compact,order}) {
   return available ? <Control id="agent" compact={compact} order={order} text={settings.connected ? "Agent tools" : "Connect agent"} click={openAgent}>▣</Control> : null;
 }
-export function AgentWelcome({heading,description,sync,Icon,actions}) {
+export function AgentWelcome({heading,sync,Icon,actions}) {
+  const key = "home.welcomeLine";
+  const [line, setLine] = useState(() => localStorage.getItem(key));
+  const [draft, edit] = useState(null);
+  function save(event) {
+    event.preventDefault();
+    const value = draft.trim();
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+    setLine(value || null);
+    edit(null);
+  }
+  const pencil = <button type="button" aria-label="Edit welcome line" class="welcome-pencil"
+    onClick={() => edit(line ?? (part("title").title || heading))}><Icon name="pencil"/></button>;
   return <>
-    <Control id="title" order={20} text={heading} tag="h1"/>
-    <Control id="intro" order={30} text={description} tag="p"/>
-    <Control id="home" order={40} text="New note" primary click={actions.home}><Icon name="square-pen"/></Control>
-    <Control id="places" order={50} text="Open a box" click={actions.places}><Icon name="folder-open"/></Control>
-    <Control id="sync" order={60} text={sync} click={actions.sync}><Icon name="cloud"/></Control>
+    {draft === null
+      ? <Control id="title" order={20} override={line ?? undefined} text={heading} tag="h1" after={pencil}/>
+      : <form class="welcome-line-edit" onSubmit={save} style={{order:20}}>
+          <input aria-label="Welcome line" autoFocus value={draft}
+            onInput={e => edit(e.currentTarget.value)}
+            onKeyDown={e => {if (e.key === "Escape") {e.preventDefault(); edit(null);}}}/>
+          <button aria-label="Save welcome line"><Icon name="check"/></button>
+          <button type="button" aria-label="Cancel editing" onClick={() => edit(null)}><Icon name="x"/></button>
+        </form>}
+    <Control id="intro" customOnly order={30} text="" tag="p"/>
+    <Control id="home" customOnly order={40} text="New note" primary click={actions.home}><Icon name="square-pen"/></Control>
+    <Control id="places" customOnly order={50} text="Open a box" click={actions.places}><Icon name="folder-open"/></Control>
+    <Control id="sync" customOnly order={60} text={sync} click={actions.sync}><Icon name="cloud"/></Control>
     <AgentButton order={70}/>
     {Array.from({length:8},(_,i)=>{
       const id = "extra" + (i+1);

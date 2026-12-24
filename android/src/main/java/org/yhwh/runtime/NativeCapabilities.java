@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
@@ -38,7 +37,6 @@ import android.database.Cursor;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
-import android.widget.Toast;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -209,18 +207,7 @@ public final class NativeCapabilities implements AutoCloseable {
     @JavascriptInterface public void openSuiteUpdates(){
         owner.runOnUiThread(()->{
             if(!localPage())return;
-            Intent updates=new Intent().setComponent(new ComponentName(
-                    "org.rootenterprise.yhwhmobile","org.yhwh.updates.SuiteUpdatesActivity"));
-            try {
-                owner.startActivity(updates);
-            } catch(ActivityNotFoundException | SecurityException missingInstaller) {
-                try {
-                    owner.startActivity(new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://ld0.org/yhwh/android/mobile/")));
-                } catch(ActivityNotFoundException | SecurityException missingBrowser) {
-                    Toast.makeText(owner,"Unable to open app updates.",Toast.LENGTH_LONG).show();
-                }
-            }
+            owner.startActivity(new Intent(owner, org.yhwh.updates.SuiteUpdatesActivity.class));
         });
     }
 

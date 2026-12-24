@@ -28,7 +28,7 @@ const snippets = Object.fromEntries(
     ]),
 );
 const icons = Object.fromEntries(
-  "panel-left panel-right files file-text file-plus folder-open folder-plus folder settings search command calendar-days list list-checks list-ordered bold italic link code heading image paperclip book-open pencil chevron-right chevron-left chevron-down chevrons-up-down plus x arrow-left arrow-right arrow-up-right more-horizontal home cloud cloud-check cloud-off cloud-upload refresh-cw check circle-alert box boxes archive palette text-cursor-input keyboard globe send git-branch undo-2 redo-2 hash trash-2 file-pen-line copy history eye columns-2 menu terminal square-pen hard-drive bookmark layout-list sliders-horizontal strikethrough highlighter brackets external-link audio-lines file video circle-help sun moon"
+  "panel-left panel-right files file-text file-plus folder-open folder-plus folder settings search command calendar-days list list-checks list-ordered bold italic link code heading image paperclip book-open pencil chevron-right chevron-left chevron-down chevrons-up-down plus x arrow-left arrow-right arrow-up-right more-horizontal home cloud cloud-check cloud-off cloud-upload refresh-cw check circle-alert box boxes archive palette text-cursor-input keyboard globe send git-branch undo-2 redo-2 hash trash-2 file-pen-line copy history eye columns-2 menu terminal square-pen hard-drive bookmark layout-list sliders-horizontal strikethrough highlighter brackets external-link audio-lines file video circle-help sun moon arrow-down-to-line ellipsis-vertical chevron-up clock file-image file-video"
     .split(" ")
     .map((name) => [
       name,

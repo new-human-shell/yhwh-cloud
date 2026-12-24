@@ -37,7 +37,7 @@ jobs:
       - name: Install Android SDK components
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-          echo "PREVIEW_CODE=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_ENV"
+          echo "PREVIEW_CODE=$((GITHUB_RUN_NUMBER + 101))" >> "$GITHUB_ENV"
       - name: Install bundled editor dependencies
         run: npm ci --no-audit --no-fund
       - name: Test editor and Android app

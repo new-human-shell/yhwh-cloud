@@ -1676,6 +1676,7 @@ function receive({detail:d}){
   pending='';
   selected=d.selected??-1;
   account=d.accounts?.[selected]||null;
+  if(!online && account?.connected) $('account-box').open=false;
   online=!!account?.connected;
   $('account').replaceChildren(...(d.accounts||[]).map((a,i)=>new Option(a.email||'Account '+(i+1),String(i))));
   $('account').value=String(selected);

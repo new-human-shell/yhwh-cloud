@@ -1,3 +1,5 @@
+import { MobilePhoto } from "./mobile-photo.jsx";
+import { MobileFiles, MobileDock } from "./mobile-files.jsx";
 import { AgentButton, AgentWelcome, available, display, observeAgent, openAgent } from "./agent.jsx";
 import { render } from "preact";
 import { memo } from "preact/compat";
@@ -10,6 +12,7 @@ import { scopedSnippets } from "../client/box_appearance.ts";
 import { lookup, backlink, canPublish, publicCopy } from "./notes.mjs";
 const app = document.getElementById("app");
 const mobile = matchMedia("(max-width: 740px)");
+document.documentElement.classList.toggle("android-cloud", available);
 const icons = ICONS;
 const bundled = SNIPPETS;
 let localStyles = new Map(),
@@ -47,6 +50,21 @@ let tabs = [],
   saveTimer,
   syncTimer,
   version = 0;
+let mobileView = "editor", directories = [""], directoryIndex = 0, recent = [], anchor = null;
+function goDirectory(path, push = true) {
+  if (push && path !== directories[directoryIndex]) {
+    directories = directories.slice(0, directoryIndex + 1).concat(path);
+    directoryIndex = directories.length - 1;
+  }
+  folder = path;
+  mobileView = "browse";
+  sidebar = right = false;
+  close();
+}
+function rememberPath(path) {
+  recent = [path, ...recent.filter(item => item !== path)].slice(0, 100);
+  localStorage.setItem("recent:" + box.id, JSON.stringify(recent));
+}
 const fileName = (p) => p.split("/").pop();
 const title = (p) => fileName(p).replace(/\.md$/i, "");
 const file = (p) => files.find((f) => f.path === p);
@@ -164,7 +182,7 @@ async function refresh() {
       say("Moved to trash · " + page.path);
       drop(page.path);
     }
-  } else if (!page && list.length)
+  } else if (!page && list.length && (!available || mobileView === "editor"))
     await open((file("index.md") || list[0]).path, true, false, true);
   update();
 }
@@ -243,13 +261,21 @@ async function switchBox(id, initial = false) {
   sidebar = !mobile.matches;
   right = false;
   const last = localStorage.getItem("last:" + id);
+  directories = [""];
+  directoryIndex = 0;
+  anchor = localStorage.getItem("anchor:" + id);
+  try {
+    const saved = JSON.parse(localStorage.getItem("recent:" + id) || "[]");
+    recent = Array.isArray(saved) ? saved.filter(path => typeof path === "string") : [];
+  } catch { recent = []; }
+  mobileView = available && list.length && !file(last) ? "browse" : "editor";
   const first =
     file(last) ||
     file("index.md") ||
     list.find((f) => f.path.endsWith(".md")) ||
     list[0];
   update();
-  if (first) await open(first.path);
+  if (first && mobileView === "editor") await open(first.path);
   if (initial && store.connect) settingsPage("Sync");
   if (connection) syncNow();
   else if (!initial) status(id).label = "Local only";
@@ -296,7 +322,12 @@ async function open(path, push = true, focus = false, background = false) {
     index++;
   }
   if (!tabs.includes(path)) tabs.push(path);
-  if (mobile.matches) sidebar = right = false;
+  if (available && !background) {
+    mobileView = "editor";
+    folder = path.slice(0, path.lastIndexOf("/") + 1);
+    rememberPath(path);
+  }
+  if (mobile.matches && !background) sidebar = right = false;
   if (!background) modal = null;
   document.title = title(path) + " · " + box.name + " · YHWH Cloud";
   update();
@@ -445,7 +476,7 @@ const commands = [
 ];
 if (available) commands.push(["command", "Agent workshop", openAgent]);
 function noteCommands() {
-  if (!page) return [];
+  if (!page || (available && mobileView !== "editor")) return [];
   const rows = [];
   if (!page.unsupported && !page.url) {
     rows.push([
@@ -743,6 +774,21 @@ function Welcome() {
   );
 }
 function Workspace() {
+  const dock = available && <MobileDock Tool={Tool} Sync={Sync} view={mobileView}
+    browse={() => goDirectory("")} places={() => settingsPage("Boxes")}
+    history={() => { mobileView = "recent"; sidebar = right = false; close(); }}
+    create={() => show("create")} settings={() => settingsPage(mobile.matches ? null : "Editor")} />;
+  if (available && mobileView !== "editor") return <main>
+    <MobileFiles Tool={Tool} Icon={Icon} files={files} recent={recent} box={box} prefix={folder}
+      browse={mobileView === "browse"} anchor={anchor} canBack={directoryIndex > 0}
+      canForward={directoryIndex + 1 < directories.length} go={goDirectory}
+      step={n => goDirectory(directories[directoryIndex += n], false)}
+      pin={() => { anchor = folder; localStorage.setItem("anchor:" + box.id, anchor); say("Working bookmark set"); }}
+      drawer={commands[3][2]} search={() => show("switch")} refresh={refresh}
+      more={() => show("commands")} open={open}
+      menu={async path => { await open(path); if (page?.path === path) show("commands"); }} />
+    {dock}
+  </main>;
   return (
     <main>
       <header class="tabs desktop">
@@ -770,7 +816,7 @@ function Workspace() {
       <header class="bar">
         <Tool
           cls="mobile"
-          icon="panel-left"
+          icon={available ? "menu" : "panel-left"}
           label="Show files"
           action={commands[3][2]}
         />
@@ -807,7 +853,7 @@ function Workspace() {
         )}
         {page && <AgentButton compact/>}
         <Tool
-          icon="more-horizontal"
+          icon={available ? "ellipsis-vertical" : "more-horizontal"}
           label="More"
           action={() => show("commands")}
         />
@@ -824,6 +870,8 @@ function Workspace() {
               it.
             </p>
           </div>
+        ) : available && page.url && /\.(jpg|jpeg|png|gif|webp)$/i.test(page.path) ? (
+          <MobilePhoto key={page.path} page={page} files={files} open={open} Tool={Tool}/>
         ) : page.url ? (
           <div class="media">
             {/\.(mp4|webm|wav|mp3)$/i.test(page.path) ? (
@@ -867,7 +915,7 @@ function Workspace() {
             />
           </div>
         )}
-      <footer class="mobile dock">
+      {dock || <footer class="mobile dock">
         <Tool
           label="Home"
           action={() =>
@@ -886,7 +934,7 @@ function Workspace() {
           action={() => settingsPage(mobile.matches ? null : "Editor")}
         />
         <Sync />
-      </footer>
+      </footer>}
     </main>
   );
 }
@@ -1505,6 +1553,7 @@ function Settings() {
           <Tool cls="mobile" label="Close settings" icon="x" action={close} />
         </header>
         <AgentButton/>
+        {available && <Tool icon="arrow-down-to-line" label="Update All" action={() => request("updates")}>Update All</Tool>}
         {groups.map(([icon, label]) => (
           <Tool
             icon={icon}
@@ -1564,9 +1613,9 @@ function Settings() {
           )}
           {name === "Appearance" && (
             <>
-              <Row name="Theme" info="Everforest Dark">
+              <Row name="Theme" info={available ? "YHWH Mobile" : "Everforest Dark"}>
                 <div class="swatches">
-                  {["#22282c", "#a7c080", "#dbbc7f", "#e67e80", "#7fbbb3"].map(
+                  {(available ? ["#17171c", "#c5b3f3", "#d8bc86", "#f0a7a7", "#eae7ef"] : ["#22282c", "#a7c080", "#dbbc7f", "#e67e80", "#7fbbb3"]).map(
                     (color) => (
                       <i style={{ background: color }} />
                     ),
@@ -1897,6 +1946,12 @@ function Dialog() {
     >
       {kind === "settings" ? (
         <Settings />
+      ) : kind === "create" ? (
+        <section class="palette">
+          <header><strong>New</strong><div class="space"/><Tool icon="x" label="Close menu" action={close}/></header>
+          <Tool icon="file-plus" label="File" action={fresh}>File</Tool>
+          <Tool icon="folder-plus" label="Folder with note" action={() => show("new", {value: folder + "Folder/Nameless"})}>Folder with note</Tool>
+        </section>
       ) : kind === "search" ? (
         <Search />
       ) : kind === "commands" || kind === "switch" ? (
@@ -2042,9 +2097,16 @@ window.boxBack = () => {
   } else if (mobile.matches && (sidebar || right)) {
     sidebar = right = false;
     update();
+  } else if (available && mobileView === "recent") {
+    goDirectory(directories[directoryIndex], false);
+  } else if (available && mobileView === "browse") {
+    if (directoryIndex === 0) return false;
+    goDirectory(directories[--directoryIndex], false);
   } else if (reading) {
     reading = false;
     update();
+  } else if (available && page) {
+    goDirectory(page.path.slice(0, page.path.lastIndexOf("/") + 1));
   } else if (index > 0) navigate(-1);
   else return false;
   return true;
@@ -2071,7 +2133,7 @@ let touch;
 document.addEventListener(
   "touchstart",
   (e) => {
-    touch = e.touches[0];
+    touch = e.touches.length === 1 && !e.target.closest?.(".phone-photo") ? e.touches[0] : null;
   },
   { passive: true },
 );

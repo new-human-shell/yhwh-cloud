@@ -133,6 +133,8 @@ public final class BoxActivity extends Activity {
             try {
                 if (method.equals("agent")) {
                     startActivity(new Intent(this, app.optagent.AgentActivity.class));
+                } else if (method.equals("updates")) {
+                    startActivity(new Intent(this, org.yhwh.updates.SuiteUpdatesActivity.class));
                 } else if (method.equals("agentStyle")) {
                     reply(id, new JSONObject(app.optagent.SettingsAdapter.read(this)), null);
                     return;
@@ -164,7 +166,7 @@ public final class BoxActivity extends Activity {
                 reply(id, null, null);
             } catch (Exception error) { reply(id, null, error); }
         };
-        if (method.equals("agent") || method.equals("server") || method.equals("open") || method.equals("create") && args.optBoolean("pick"))
+        if (method.equals("agent") || method.equals("updates") || method.equals("server") || method.equals("open") || method.equals("create") && args.optBoolean("pick"))
             runOnUiThread(action);
         else if (method.equals("dav")) network.execute(action);
         else disk.execute(action);

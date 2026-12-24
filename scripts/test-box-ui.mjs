@@ -40,6 +40,11 @@ try {
       window.cloud = {
         request: async (method, args) => {
           switch (method) {
+            case "agentStyle":
+              return {};
+            case "updates":
+              window.updateRequests = (window.updateRequests || 0) + 1;
+              return;
             case "boxes":
               return { boxes, active: "a", global: "" };
             case "list":
@@ -49,7 +54,9 @@ try {
                     path,
                     size: t.length,
                     mtime: 1,
-                  }));
+                  })).concat(window.AndroidCloud ? [
+                    {path:"a.png", size:68, mtime:1}, {path:"b.png", size:68, mtime:1}
+                  ] : []);
             case "settings":
               return "";
             case "connection":
@@ -67,6 +74,7 @@ try {
                 },
               ];
             case "read":
+              if (args.path.endsWith(".png")) return "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/e1sAAAAASUVORK5CYII=";
               return btoa(text[args.path]);
             case "configure":
               window.config = args.text;
@@ -215,6 +223,52 @@ try {
     console.log(
       "Editor, cloud removal and reviewed publish passed at " + width + "px",
     );
+    if (phone) {
+      await page.addInitScript(() => { window.AndroidCloud = {}; });
+      await page.reload();
+      const tap = name => page.getByRole("button", {name, exact: true}).filter({visible: true}).first().click();
+      await tap("Home");
+      await tap("drafts");
+      await tap("Set working bookmark");
+      await tap("Parent directory");
+      await tap("Go to working bookmark");
+      await snap("mobile-folder");
+      await tap("Hidden.md");
+      assert.match(await editor.textContent(), /Not ready/);
+      await page.evaluate(() => window.boxBack());
+      await tap("Home directory");
+      await tap("a.png");
+      const photo = page.locator(".phone-photo img");
+      await photo.waitFor();
+      const {x, y, width, height} = await photo.boundingBox();
+      const cx = Math.floor(x + width/2), cy = Math.floor(y + height/2);
+      const touch = await page.context().newCDPSession(page);
+      const dispatch = (type, ...points) => touch.send("Input.dispatchTouchEvent", {
+        type, touchPoints: points.map(([x,y], id) => ({x,y,id}))
+      });
+      await dispatch("touchStart", [cx-25,cy], [cx+25,cy]);
+      await dispatch("touchMove", [cx-70,cy], [cx+70,cy]);
+      await dispatch("touchEnd");
+      assert.ok(await photo.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a > 2));
+      await page.touchscreen.tap(cx,cy);
+      await page.touchscreen.tap(cx,cy);
+      assert.equal(await photo.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a), 1);
+      await dispatch("touchStart", [cx+65,cy]);
+      await dispatch("touchMove", [cx-65,cy]);
+      await dispatch("touchEnd");
+      await page.getByRole("img", {name:"b.png", exact:true}).waitFor();
+      await touch.detach();
+      await tap("History");
+      await tap("Hidden.md");
+      await tap("Settings");
+      await snap("mobile-settings");
+      await tap("Update All");
+      assert.equal(await page.evaluate(() => window.updateRequests), 1);
+      await tap("Sync");
+      await modal.getByLabel("WebDAV box URL").waitFor();
+      assert.deepEqual(errors, []);
+      console.log("Android folder navigation, bookmark, history, pinch, double tap, photo swipe, editor, sync and update entry passed");
+    }
     await page.close();
   }
 } finally {

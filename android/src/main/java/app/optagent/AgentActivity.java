@@ -18,7 +18,7 @@ import android.window.OnBackInvokedDispatcher;
  * SettingsAdapter implements a small allowlist specific to the containing app. */
 public final class AgentActivity extends Activity {
     static final String APP_NAME = "YHWH Cloud";
-    static final String APP_VERSION = "2.4.3";
+    static final String APP_VERSION = "2.5.0";
     static final String RETURN_SCHEME = "yhwh-cloud-agent";
     private WebView web;
     private FolderStream folders;
@@ -56,6 +56,7 @@ public final class AgentActivity extends Activity {
         web.addJavascriptInterface(assistant,"Plan");
         folders=new FolderStream(this,web);
         web.addJavascriptInterface(folders,"FolderStream");
+        DeviceTools.install(this,web);
         web.addJavascriptInterface(snippets,"Snippets");
         web.addJavascriptInterface(new SettingsHost(),"SettingsHost");
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
@@ -107,6 +108,7 @@ public final class AgentActivity extends Activity {
         if(web!=null){
             web.removeJavascriptInterface("Plan");
             web.removeJavascriptInterface("FolderStream");
+            web.removeJavascriptInterface("DeviceTools");
             if(folders!=null)folders.close();
             web.removeJavascriptInterface("Snippets");
             web.removeJavascriptInterface("SettingsHost");

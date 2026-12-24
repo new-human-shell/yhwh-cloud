@@ -61,6 +61,6 @@ The last command publishes a separate APK Worker at /yhwh/android/yhwh-cloud.apk
 
 ## Agent workshop
 
-Tap **Connect agent** on Welcome or the settings list, or **▣** while editing a note. Choose **Forest desk** for a local preview and add it to restyle the editor. To undo a change, reopen the workshop and turn it off under **My snippets**. A snippet can add local tools, adjust editor appearance, and change Welcome shortcuts. Use **Export all** and **Import** to transfer these tools between YHWH Cloud devices. Exports include the data entered into tools.
+Tap **Connect agent** on Welcome or the settings list, or **▣** while editing a note. Describe the editor changes you want. Preview the returned definition and apply it. To undo a change, reopen the workshop and turn it off under **My snippets**. A snippet can add local tools, adjust editor appearance, and change Welcome shortcuts. Use **Export all** and **Import** to transfer these tools between YHWH Cloud devices. Exports include the data entered into tools.
 
 An eligible ChatGPT account can design tools from a request. Review the proposal before applying it. The workshop runs separately from the notebook editor, the remote website, and WebDAV. It never reads the box or sync data. Only enter text in requests that you intend to share. Account limits and credits apply.

@@ -18,9 +18,10 @@ import android.window.OnBackInvokedDispatcher;
  * SettingsAdapter implements a small allowlist specific to the containing app. */
 public final class AgentActivity extends Activity {
     static final String APP_NAME = "YHWH Cloud";
-    static final String APP_VERSION = "2.4.0";
+    static final String APP_VERSION = "2.4.1";
     static final String RETURN_SCHEME = "yhwh-cloud-agent";
     private WebView web;
+    private FolderStream folders;
     private ChatAssistant assistant;
     private SnippetFiles snippets;
 
@@ -53,6 +54,8 @@ public final class AgentActivity extends Activity {
         assistant=ChatAssistant.attach(this,web);
         snippets=new SnippetFiles(this,web,APP_NAME);
         web.addJavascriptInterface(assistant,"Plan");
+        folders=new FolderStream(this,web);
+        web.addJavascriptInterface(folders,"FolderStream");
         web.addJavascriptInterface(snippets,"Snippets");
         web.addJavascriptInterface(new SettingsHost(),"SettingsHost");
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
@@ -88,6 +91,7 @@ public final class AgentActivity extends Activity {
     @Override public void onBackPressed(){back();}
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
+        if(folders!=null)folders.result(request,result,data);
         snippets.result(request,result,data);
     }
     @Override protected void onResume(){
@@ -102,6 +106,8 @@ public final class AgentActivity extends Activity {
         if(assistant!=null)assistant.detach(this);
         if(web!=null){
             web.removeJavascriptInterface("Plan");
+            web.removeJavascriptInterface("FolderStream");
+            if(folders!=null)folders.close();
             web.removeJavascriptInterface("Snippets");
             web.removeJavascriptInterface("SettingsHost");
             if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);

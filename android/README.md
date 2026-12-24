@@ -15,14 +15,15 @@ Choose **Remove** and confirm **Disconnect** to forget a sign-in while keeping
 both copies and any pending local edits. The editor uses Inter by default and
 shows horizontal rules as you edit. Turn spellcheck on in Editor settings.
 
-## Preview updates
+## Update the installed LD apps
 
-A push to `master` tests and builds YHWH Cloud Preview. The site publisher
-signs successful Android builds and updates the download. Preview has its own
-app data and can coexist with YHWH Cloud. Keep your original installation for
-its private boxes. Sync or copy your notes before changing apps. Use only one
-syncing client on the same local folder. Future previews update in place.
-Run `./gradlew -PpreviewCode=101 assembleRelease` for a local unsigned preview.
+1. Open **YHWH Cloud → Settings → Update All**. If your copy predates that button, open the [Android download page](https://ld0.org/yhwh/android/mobile/), tap **Set up updates**, and install Cloud over your existing copy.
+2. Turn on **Automatically check and download** once. Cloud checks about twice a day and downloads available updates on an unmetered connection.
+3. To install, tap **Update All**. The first time, if Android asks, turn on **Allow from this source** for Cloud and go back. Approve the **Update** prompts Android shows.
+
+**Open installed updater** on the download page takes you straight to the update list. Cloud includes itself when a newer release is available.
+
+GitHub builds the download-channel package on pushes to `master`. The site publisher signs it with the existing certificate. The Android package ID still ends in `.preview` so it upgrades in place. The standalone build has a separate private data directory. Use one syncing client per local folder.
 
 ## Open the remote copy
 

@@ -56,7 +56,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt2" dump badging preview.apk > badging.txt
           grep -F "package: name='com.thedynamiclinker.yhwh.cloud.preview' versionCode='$PREVIEW_CODE'" badging.txt
-          grep -Fx "application-label:'YHWH Cloud Preview'" badging.txt
+          grep -Fx "application-label:'YHWH Cloud'" badging.txt
           grep -F "launchable-activity: name='com.thedynamiclinker.yhwh.cloud.BoxActivity'" badging.txt
           "$tools/zipalign" -c 4 preview.apk
           if "$tools/apksigner" verify preview.apk > verify.txt 2>&1; then

@@ -2,10 +2,13 @@ package com.thedynamiclinker.yhwh.cloud;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -33,6 +36,7 @@ public final class BoxActivity extends Activity {
     private WebView web;
     private Boxes boxes;
     private Object picking;
+    private String restoring;
     private ValueCallback<Uri[]> fileCallback;
 
     @Override @SuppressLint("SetJavaScriptEnabled")
@@ -141,8 +145,17 @@ public final class BoxActivity extends Activity {
                     startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 } else if (method.equals("create") && args.optBoolean("pick")) {
                     if (picking != null) throw new IOException("Another folder picker is open");
-                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER);
+                    String restore = args.has("restore") ? args.getString("restore") : null;
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                                .addFlags(Boxes.FOLDER_ACCESS | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), FOLDER);
+                    } catch (ActivityNotFoundException | SecurityException blocked) {
+                        pickerHelp();
+                        reply(id, null, null);
+                        return;
+                    }
                     picking = id;
+                    restoring = restore;
                     return;
                 } else {
                     reply(id, boxes.request(method, args), null);
@@ -155,6 +168,24 @@ public final class BoxActivity extends Activity {
             runOnUiThread(action);
         else if (method.equals("dav")) network.execute(action);
         else disk.execute(action);
+    }
+
+    // Storage Access Framework grants come from Files. App settings cannot
+    // grant a folder, but they can help when the picker itself is disabled.
+    private void pickerHelp() {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Android Files is unavailable")
+                .setMessage("Check that Files is enabled in Android Settings, then choose the folder again. Your device may restrict folder access.")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Open settings", (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
+                    } catch (ActivityNotFoundException | SecurityException unavailable) {
+                        android.widget.Toast.makeText(this, "Open Android Settings, then Apps and Files.",
+                                android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }).show();
     }
 
     private void reply(Object id, Object result, Exception error) {
@@ -178,14 +209,14 @@ public final class BoxActivity extends Activity {
         }
         if (code == FOLDER && picking != null) {
             Object id = picking;
+            String restore = restoring;
             picking = null;
+            restoring = null;
+            if (result != RESULT_OK) { reply(id, null, null); return; }
             disk.execute(() -> {
                 try {
-                    Uri uri = result == RESULT_OK && intent != null ? intent.getData() : null;
-                    if (uri == null) { reply(id, null, null); return; }
-                    getContentResolver().takePersistableUriPermission(uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                    reply(id, boxes.create(null, uri), null);
+                    Uri uri = intent == null ? null : intent.getData();
+                    reply(id, boxes.acceptFolder(restore, uri, intent == null ? 0 : intent.getFlags()), null);
                 } catch (Exception error) { reply(id, null, error); }
             });
         }

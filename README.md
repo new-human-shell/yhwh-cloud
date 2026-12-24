@@ -4,6 +4,16 @@ A **box** is an ordinary folder. Open it, write Markdown, and link notes
 with `[[double brackets]]`. Both installed apps open local files without
 a network login. Connecting a box is optional.
 
+## Android tools
+
+If Android removes folder access, open **Settings → Boxes → Restore access** and choose the original folder. The app checks that it is the same folder before resuming sync.
+
+Open **Connect agent** to describe a change. Saved tools appear in **My tools**.
+
+Choose **Apply with ChatGPT** to add a tool from a description. The app checks the reply before saving it. **Preview first** lets you try the result before installing it. Requests can use credits. A tool can add inputs, buttons, calculations and lists. It can only call actions the app supports. For a file list, choose a folder on your phone. The list stays local.
+
+Open **My snippets** to edit a tool or use **Undo**. **Version history** keeps up to ten previous sets of tools on the device, depending on size and available space. **Export all** saves the current set and its values. Keep that file private. Use **Import** in the same app on another phone to restore it. The export omits older versions and sign-in details.
+
 ## Desktop and Android
 
 ```sh

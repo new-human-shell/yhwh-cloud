@@ -1,6 +1,8 @@
 package com.thedynamiclinker.yhwh.cloud;
 
 import android.content.Context;
+import android.content.Intent;
+import android.provider.DocumentsContract;
 import android.net.Uri;
 import android.util.Base64;
 import java.io.ByteArrayInputStream;
@@ -47,6 +49,27 @@ final class Boxes {
         return new JSONObject().put("id", id).put("name", name).put("path", path);
     }
 
+    static final int FOLDER_ACCESS = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+    private static final String LOST_ACCESS =
+            "Folder access lost. Open Settings → Boxes → Restore access and choose the same folder.";
+
+    // A new grant restores the original folder in place. Never redirect a box or
+    // its existing sync credentials to a different folder selected by mistake.
+    synchronized JSONObject acceptFolder(String restore, Uri uri, int flags) throws Exception {
+        if (uri == null || !"content".equals(uri.getScheme()) || !DocumentsContract.isTreeUri(uri)
+                || (flags & FOLDER_ACCESS) != FOLDER_ACCESS)
+            throw new IOException("Choose a writable folder in Android Files and allow access.");
+        if (restore != null && !uri.toString().equals(location(restore)))
+            throw new IOException("Choose the original folder to restore access. No box was changed.");
+        try {
+            context.getContentResolver().takePersistableUriPermission(uri, FOLDER_ACCESS);
+            return create(null, uri);
+        } catch (SecurityException denied) {
+            throw new IOException("Android did not grant lasting read and write access. Choose the folder again and allow access.", denied);
+        }
+    }
+
     synchronized JSONObject create(String name, Uri grant) throws Exception {
         String path;
         if (grant != null) {
@@ -82,7 +105,13 @@ final class Boxes {
     }
 
     private BoxFiles files(String path) throws IOException {
-        if (path.startsWith("content://")) return new BoxFiles(SharedFolder.root(context.getContentResolver(), Uri.parse(path)));
+        if (path.startsWith("content://")) {
+            try {
+                return new BoxFiles(SharedFolder.root(context.getContentResolver(), Uri.parse(path)));
+            } catch (SecurityException revoked) {
+                throw new IOException(LOST_ACCESS, revoked);
+            }
+        }
         Path local = home.getFileSystem().getPath(path).normalize();
         if (!local.startsWith(home.resolve("Boxes")) || !Files.isDirectory(local)) throw new IOException("Folder missing");
         return new BoxFiles(new BoxFiles.Local(local));

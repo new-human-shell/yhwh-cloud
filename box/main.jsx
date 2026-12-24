@@ -253,6 +253,7 @@ async function switchBox(id, initial = false) {
   if (initial && store.connect) settingsPage("Sync");
   if (connection) syncNow();
   else if (!initial) status(id).label = "Local only";
+  watchBoxes();
 }
 async function add(args) {
   const result = await request("create", args);
@@ -913,11 +914,22 @@ function Toggle({ name, info, id, enabled = prefs[id] !== "off" }) {
     </Row>
   );
 }
+async function restoreFolder(id) {
+  const granted = await request("create", { pick: true, restore: id });
+  if (!granted) return;
+  if (box.id === id) await switchBox(id);
+  say("Folder access restored.");
+}
 function Boxes() {
   return (
     <>
       {store.boxes.map((b) => (
         <Row name={b.name} info={b.path}>
+          {available && b.path.startsWith("content://") && (
+            <button class="minor" onClick={() => restoreFolder(b.id)}>
+              Restore access
+            </button>
+          )}
           <button
             class="minor"
             onClick={() => (b.id === box.id ? close() : switchBox(b.id))}
@@ -2092,6 +2104,12 @@ async function main() {
   store = await request("boxes");
   observeAgent(() => { if (box) { apply(); update(); } });
   await switchBox(store.active, true);
+}
+// A revoked grant may mean the first successful open is a manual restore.
+let watching = false;
+function watchBoxes() {
+  if (watching) return;
+  watching = true;
   for (const b of store.boxes) if (b.id !== box.id) run(b.id, hooks);
   const all = () => store.boxes.forEach((b) => run(b.id, hooks));
   setInterval(all, 30000);

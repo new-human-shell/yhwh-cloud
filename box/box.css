@@ -986,22 +986,10 @@ button.agent-launch { color:var(--accent); font-family:monospace; min-height:39p
 .bar button.agent-launch { font-size:18px; min-width:38px; }
 .settings nav > .agent-launch { white-space:normal; overflow-wrap:anywhere; flex:none; }
 
-/* Match YHWH Mobile's src/ui.tsx palette and src/browser.tsx row dimensions.
-   The Android WebView and React Native renderer use the same Lucide glyphs. */
+/* Keep Cloud's Everforest colors with YHWH Mobile's controls and row dimensions. */
 :root.android-cloud {
-  --bg: #1b1b20;
-  --deep: #17171c;
-  --sub: #24232a;
-  --raised: #2b2932;
-  --line: #37343e;
-  --ink: #eae7ef;
-  --muted: #aaa6b5;
-  --accent: #c5b3f3;
-  --gold: #d8bc86;
-  --aqua: var(--accent);
-  --hover: #3b304f;
-  --pre-code: var(--deep);
-  --code-block: var(--ink);
+  --raised: var(--bg);
+  --gold: #dbbc7f;
   --font-text: Roboto, system-ui, sans-serif;
 }
 .android-cloud .bar {
@@ -1151,7 +1139,7 @@ button.agent-launch { color:var(--accent); font-family:monospace; min-height:39p
 .cloud-home-brand {
   font: 650 0.83rem / 1.5 system-ui, sans-serif;
   letter-spacing: .07em;
-  color: #e3d6c3;
+  color: var(--accent);
 }
 .cloud-home h1 {
   display: block;
@@ -1169,7 +1157,7 @@ button.agent-launch { color:var(--accent); font-family:monospace; min-height:39p
   width: 44px;
   vertical-align: middle;
   justify-content: center;
-  color: #e3d6c3;
+  color: var(--accent);
   background: transparent;
 }
 .cloud-home .welcome-pencil svg { width: 16px; }

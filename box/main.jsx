@@ -1634,9 +1634,9 @@ function Settings() {
           )}
           {name === "Appearance" && (
             <>
-              <Row name="Theme" info={available ? "YHWH Mobile" : "Everforest Dark"}>
+              <Row name="Theme" info="Everforest Dark">
                 <div class="swatches">
-                  {(available ? ["#17171c", "#c5b3f3", "#d8bc86", "#f0a7a7", "#eae7ef"] : ["#22282c", "#a7c080", "#dbbc7f", "#e67e80", "#7fbbb3"]).map(
+                  {["#22282c", "#a7c080", "#dbbc7f", "#e67e80", "#7fbbb3"].map(
                     (color) => (
                       <i style={{ background: color }} />
                     ),

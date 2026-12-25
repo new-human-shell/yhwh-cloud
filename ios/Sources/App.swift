@@ -35,7 +35,7 @@ final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessage
     private var pickReply: ((Any?,String?)->Void)?
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor=UIColor(red:0.09,green:0.09,blue:0.11,alpha:1)
+        view.backgroundColor=UIColor(red:35/255,green:42/255,blue:46/255,alpha:1)
         do {
             store=try BoxStore()
             guard let folder=Bundle.main.url(forResource:"box",withExtension:nil) else { throw BoxError("The bundled editor is missing.") }

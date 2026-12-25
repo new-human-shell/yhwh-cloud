@@ -13,11 +13,11 @@
     <string name="server_name">Choose server, %1$s</string>
     <string name="hint">Enter a domain or a local notebook URL.</string>
     <string name="expected">You’ll sign in on your server.</string>
-    <color name="paper">#EAE7EF</color>
-    <color name="muted">#AAA6B5</color>
-    <color name="field">#24232A</color>
-    <color name="everforest">#17171C</color>
-    <color name="green">#C5B3F3</color>
+    <color name="paper">#D3C6AA</color>
+    <color name="muted">#A5B4AC</color>
+    <color name="field">#2D353B</color>
+    <color name="everforest">#232A2E</color>
+    <color name="green">#A7C080</color>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/everforest</item>
         <item name="android:colorAccent">@color/green</item>

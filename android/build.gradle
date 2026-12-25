@@ -11,8 +11,8 @@ android {
         applicationId 'com.thedynamiclinker.yhwh.cloud'
         minSdk 26
         targetSdk 36
-        versionCode 115
-        versionName '2.6.2'
+        versionCode 116
+        versionName '2.6.3'
         testInstrumentationRunner "com.thedynamiclinker.yhwh.cloud.BridgeTest"
     }
 

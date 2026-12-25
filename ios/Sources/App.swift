@@ -1,0 +1,74 @@
+import UIKit
+import WebKit
+import UniformTypeIdentifiers
+
+@main
+final class CloudApp: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    func application(_ app: UIApplication,didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
+        let w=UIWindow(frame:UIScreen.main.bounds); window=w
+        w.rootViewController=CloudEditor(); w.makeKeyAndVisible();return true
+    }
+    func applicationWillResignActive(_ application: UIApplication) { (window?.rootViewController as? CloudEditor)?.flush() }
+}
+
+final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate {
+    private var web: WKWebView!
+    private var store: BoxStore?
+    private var pickReply: ((Any?,String?)->Void)?
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor=UIColor(red:0.09,green:0.09,blue:0.11,alpha:1)
+        do {
+            store=try BoxStore()
+            guard let folder=Bundle.main.url(forResource:"box",withExtension:nil) else { throw BoxError("The bundled editor is missing.") }
+            let config=WKWebViewConfiguration(); config.setURLSchemeHandler(BundledPages("editor",folder),forURLScheme:"yhwhapp")
+            let ctrl=config.userContentController
+            ctrl.addScriptMessageHandler(WeakReceiver(self),contentWorld:.page,name:"box")
+            let js="window.YhwhIOS=true;window.cloud={request:(method,args={})=>window.webkit.messageHandlers.box.postMessage({method,args})};"
+            ctrl.addUserScript(WKUserScript(source:js,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+            web=WKWebView(frame:.zero,configuration:config);web.navigationDelegate=self;web.isOpaque=false
+            web.scrollView.contentInsetAdjustmentBehavior = .never; web.translatesAutoresizingMaskIntoConstraints=false
+            view.addSubview(web);let g=view.safeAreaLayoutGuide
+            NSLayoutConstraint.activate([web.topAnchor.constraint(equalTo:g.topAnchor),web.bottomAnchor.constraint(equalTo:g.bottomAnchor),web.leadingAnchor.constraint(equalTo:g.leadingAnchor),web.trailingAnchor.constraint(equalTo:g.trailingAnchor)])
+            web.load(URLRequest(url:URL(string:"yhwhapp://editor/index.html")!))
+        } catch { let title=UILabel();title.text=error.localizedDescription;title.textColor = .white;title.frame=view.bounds;title.textAlignment = .center;view.addSubview(title) }
+    }
+    func flush() {
+        guard let web else { return }
+        var token:UIBackgroundTaskIdentifier = .invalid
+        let finish = { if token != .invalid { UIApplication.shared.endBackgroundTask(token); token = .invalid } }
+        token=UIApplication.shared.beginBackgroundTask(withName:"Save current note",expirationHandler:finish)
+        web.callAsyncJavaScript("await window.flushBox?.()",arguments:[:],in:nil,in:.page) { _ in finish() }
+    }
+    func webView(_ web: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
+        decisionHandler(action.targetFrame?.isMainFrame==true && action.request.url?.absoluteString=="yhwhapp://editor/index.html" ? .allow : .cancel)
+    }
+    func userContentController(_ ctrl: WKUserContentController,didReceive message: WKScriptMessage,replyHandler reply:@escaping(Any?,String?)->Void) {
+        guard message.frameInfo.isMainFrame,message.frameInfo.request.url?.absoluteString=="yhwhapp://editor/index.html",
+              let body=message.body as? Fields,let method=body["method"] as? String,let args=body["args"] as? Fields,let store else { reply(nil,"Invalid box request.");return }
+        switch method {
+        case "open","updates":
+            let raw=method=="updates" ? "https://ld0.org/yhwh/ios/" : (args["url"] as? String ?? "")
+            guard let u=URLComponents(string:raw),u.scheme=="https",u.host?.isEmpty==false,u.user==nil,u.password==nil,let url=u.url else { reply(nil,"Choose an HTTPS page.");return }
+            UIApplication.shared.open(url) { ok in reply(ok ? NSNull() : nil,ok ? nil : "Could not open this page.") }
+        case "agentStyle": reply(WorkshopController.options,nil)
+        case "agent":
+            guard presentedViewController==nil,let folder=Bundle.main.url(forResource:"agent",withExtension:nil) else { reply(nil,"The workshop is unavailable.");return }
+            present(WorkshopController(name:"YHWH Cloud",folder:folder,onDismiss:{ [weak self] in self?.web.evaluateJavaScript("window.refreshAgentStyle?.()") }),animated:true)
+            reply(NSNull(),nil)
+        case "create" where args["pick"] as? Bool==true:
+            guard pickReply==nil,presentedViewController==nil else { reply(nil,"A picker is already open.");return }
+            let picker=UIDocumentPickerViewController(forOpeningContentTypes:[.folder],asCopy:false);picker.delegate=self
+            pickReply=reply;present(picker,animated:true)
+        default:
+            Task { do { reply(try await store.call(method,args),nil) } catch { reply(nil,error.localizedDescription) } }
+        }
+    }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { pickReply?(nil,"Folder selection canceled.");pickReply=nil }
+    func documentPicker(_ controller: UIDocumentPickerViewController,didPickDocumentsAt urls:[URL]) {
+        let reply=pickReply; pickReply=nil
+        guard let url=urls.first,let store else { reply?(nil,"No folder selected.");return }
+        Task { do { reply?(try await store.picked(url),nil) } catch { reply?(nil,error.localizedDescription) } }
+    }
+}

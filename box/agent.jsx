@@ -1,7 +1,7 @@
 // Presentation-only bridge. The isolated workshop cannot query the notebook.
 import { useState } from "preact/hooks";
 import { request } from "./native.mjs";
-export const available = !!window.AndroidCloud;
+export const available = !!window.AndroidCloud || !!window.YhwhIOS;
 export const openAgent = () => request("agent");
 let settings = {};
 const palettes = {

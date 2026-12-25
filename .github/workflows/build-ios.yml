@@ -1,0 +1,54 @@
+name: Build and test YHWH Cloud for iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - ios/**
+      - box/**
+      - android/src/main/assets/agent/**
+      - .github/workflows/build-ios.yml
+permissions:
+  contents: write
+concurrency:
+  group: yhwh-cloud-ios
+  cancel-in-progress: false
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Bundle the shared editor and run sync tests
+        run: |
+          npm ci --include=dev --no-audit --no-fund
+          make test-box
+      - name: Generate the Xcode project
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+      - name: Test local editing and launch the workshop on iPhone
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for arr in json.load(sys.stdin)["devices"].values() for d in arr if "iPhone" in d["name"]))')
+          xcodebuild test -project ios/YHWHCloud.xcodeproj -scheme YHWHCloud -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+      - name: Build the device archive
+        run: |
+          xcodebuild -project ios/YHWHCloud.xcodeproj -scheme YHWHCloud -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO
+          mkdir -p Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/YHWHCloud.app Payload/
+          ditto -c -k --keepParent Payload yhwh-cloud-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yhwh-cloud-unsigned
+          path: yhwh-cloud-unsigned.ipa
+      - name: Publish the tested device build
+        if: github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-build >/dev/null || gh release create ios-build --target "$GITHUB_SHA" --title "iOS device build" --notes "Unsigned YHWH Cloud build for personal or family signing."
+          gh release upload ios-build yhwh-cloud-unsigned.ipa --clobber

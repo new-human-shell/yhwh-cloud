@@ -1574,7 +1574,7 @@ function Settings() {
           <Tool cls="mobile" label="Close settings" icon="x" action={close} />
         </header>
         <AgentButton/>
-        {available && <Tool icon="arrow-down-to-line" label="Update All" action={() => request("updates")}>Update All</Tool>}
+        {available && <Tool icon="arrow-down-to-line" label={window.YhwhIOS ? "App updates" : "Update All"} action={() => request("updates")}>{window.YhwhIOS ? "App updates" : "Update All"}</Tool>}
         {groups.map(([icon, label]) => (
           <Tool
             icon={icon}

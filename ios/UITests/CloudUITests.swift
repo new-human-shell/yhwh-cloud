@@ -4,7 +4,7 @@ final class CloudUITests: XCTestCase {
     func testHomeBrowseAndAgent() {
         let app=XCUIApplication(); app.launch()
         let browse=app.buttons["Browse files"]
-        XCTAssertTrue(browse.waitForExistence(timeout:30))
+        guard browse.waitForExistence(timeout:30) else { XCTFail(app.debugDescription);return }
         let agent=app.buttons["Connect agent"].firstMatch
         XCTAssertTrue(agent.exists); agent.tap()
         let account=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Connect ChatGPT")).firstMatch

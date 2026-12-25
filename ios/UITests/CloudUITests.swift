@@ -7,6 +7,9 @@ final class CloudUITests: XCTestCase {
         XCTAssertTrue(browse.waitForExistence(timeout:30))
         let agent=app.buttons["Connect agent"].firstMatch
         XCTAssertTrue(agent.exists); agent.tap()
-        XCTAssertTrue(app.buttons["Continue with ChatGPT"].waitForExistence(timeout:15))
+        let account=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Connect ChatGPT")).firstMatch
+        XCTAssertTrue(account.waitForExistence(timeout:15))
+        account.tap()
+        XCTAssertTrue(app.buttons["Continue with ChatGPT"].waitForExistence(timeout:10))
     }
 }

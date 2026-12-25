@@ -27,6 +27,10 @@ final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessage
             ctrl.addScriptMessageHandler(WeakReceiver(self),contentWorld:.page,name:"box")
             let js="window.YhwhIOS=true;window.cloud={request:(method,args={})=>window.webkit.messageHandlers.box.postMessage({method,args})};"
             ctrl.addUserScript(WKUserScript(source:js,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+            if let path=Bundle.main.url(forResource:"surface",withExtension:"js") {
+                let source=try String(contentsOf:path,encoding:.utf8)
+                ctrl.addUserScript(WKUserScript(source:source,injectionTime:.atDocumentEnd,forMainFrameOnly:true))
+            }
             web=WKWebView(frame:.zero,configuration:config);web.navigationDelegate=self;web.isOpaque=false
             web.scrollView.contentInsetAdjustmentBehavior = .never; web.translatesAutoresizingMaskIntoConstraints=false
             view.addSubview(web);let g=view.safeAreaLayoutGuide
@@ -34,6 +38,10 @@ final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessage
             web.load(URLRequest(url:URL(string:"yhwhapp://editor/index.html")!))
         } catch { let title=UILabel();title.text=error.localizedDescription;title.textColor = .white;title.frame=view.bounds;title.textAlignment = .center;view.addSubview(title) }
     }
+    private func refreshSurface() {
+        web.callAsyncJavaScript("window.__yhwhSurface?.set(rules)",arguments:["rules":WorkshopController.surfaceRules],in:nil,in:.page,completionHandler:nil)
+    }
+    func webView(_ web:WKWebView,didFinish navigation:WKNavigation!) { refreshSurface() }
     func flush() {
         guard let web else { return }
         var token:UIBackgroundTaskIdentifier = .invalid
@@ -55,8 +63,13 @@ final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessage
         case "agentStyle": reply(WorkshopController.options,nil)
         case "agent":
             guard presentedViewController==nil,let folder=Bundle.main.url(forResource:"agent",withExtension:nil) else { reply(nil,"The workshop is unavailable.");return }
-            present(WorkshopController(name:"YHWH Cloud",folder:folder,onDismiss:{ [weak self] in self?.web.evaluateJavaScript("window.refreshAgentStyle?.()") }),animated:true)
-            reply(NSNull(),nil)
+            web.evaluateJavaScript("window.__yhwhSurface?.describe(false)") { [weak self] value,_ in
+                guard let self,self.presentedViewController==nil else { reply(nil,"A screen is already open.");return }
+                let screen=WorkshopController(name:"YHWH Cloud",folder:folder,surfaces:value as? [[String:Any]] ?? [],onDismiss:{ [weak self] in
+                    self?.web.evaluateJavaScript("window.refreshAgentStyle?.()");self?.refreshSurface()
+                })
+                self.present(screen,animated:true);reply(NSNull(),nil)
+            }
         case "create" where args["pick"] as? Bool==true:
             guard pickReply==nil,presentedViewController==nil else { reply(nil,"A picker is already open.");return }
             let picker=UIDocumentPickerViewController(forOpeningContentTypes:[.folder],asCopy:false);picker.delegate=self

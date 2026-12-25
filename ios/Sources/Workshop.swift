@@ -1,6 +1,7 @@
 import CryptoKit
 import UIKit
 import UniformTypeIdentifiers
+import QuickLook
 import WebKit
 
 // Only immutable bundled pages receive native interfaces. Generated tools have
@@ -55,12 +56,23 @@ private final class FeatureDocument: NSObject, WKURLSchemeHandler, WKNavigationD
     }
 }
 
-final class WorkshopController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate {
+final class WorkshopController: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate, QLPreviewControllerDataSource {
     private let appName: String
     private let folder: URL
     private let onDismiss: ()->Void
     private var web: WKWebView!
     private var exportFile: URL?
+    private var folderRequest: (id: String, pattern: String)?
+    private var scanID: String?
+    private var scope: URL?
+    private var fileRefs: [String:URL] = [:]
+    private var previewFile: NSURL?
+    private var scanTask: Task<Void,Never>?
+    private let surfaces: [[String:Any]]?
+    static var surfaceRules: [[String:Any]] {
+        guard let data=UserDefaults.standard.data(forKey:"workshop.surfaces") else { return [] }
+        return (try? JSONSerialization.jsonObject(with:data) as? [[String:Any]]) ?? []
+    }
     private lazy var plan = PlanBridge(appName:appName,presenter:self,emit:{ [weak self] detail in
         DispatchQueue.main.async {
             if let list=detail["accounts"] as? [[String:Any]], let i=detail["selected"] as? Int {
@@ -69,12 +81,12 @@ final class WorkshopController: UIViewController, WKNavigationDelegate, WKScript
             self?.event("plan-result",detail)
         }
     })
-    static var options: [String:Any] {
+    nonisolated static var options: [String:Any] {
         var values=(UserDefaults.standard.data(forKey:"workshop.settings").flatMap{try? JSONSerialization.jsonObject(with:$0) as? [String:Any]}) ?? [:]
         values["connected"]=UserDefaults.standard.bool(forKey:"workshop.connected"); return values
     }
-    init(name: String, folder: URL, onDismiss: @escaping ()->Void) {
-        self.appName=name; self.folder=folder; self.onDismiss=onDismiss
+    init(name: String, folder: URL, surfaces: [[String:Any]]? = nil, onDismiss: @escaping ()->Void) {
+        self.appName=name; self.folder=folder; self.surfaces=surfaces; self.onDismiss=onDismiss
         super.init(nibName:nil,bundle:nil); modalPresentationStyle = .fullScreen
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -89,14 +101,24 @@ final class WorkshopController: UIViewController, WKNavigationDelegate, WKScript
         let ctrl=config.userContentController
         ctrl.addScriptMessageHandler(WeakReceiver(self),contentWorld:.page,name:"workshop")
         let nameJSON=String(decoding:try! JSONEncoder().encode(appName),as:UTF8.self)
+        let catalog=String(decoding:(try? JSONSerialization.data(withJSONObject:["dom":surfaces ?? []])) ?? Data("{}".utf8),as:UTF8.self)
+        let surfaceGlue=surfaces == nil ? "" : """
+        window.NativeCapabilities.surfaceCatalog=()=>JSON.stringify(\(catalog));
+        window.NativeCapabilities.setSurfaceRules=raw=>{try{
+          const groups=JSON.parse(raw);
+          if(raw.length>200000 || !groups.every(g=>g.rules.every(r=>r.kind==='dom'))) return false;
+          send('surface',groups.flatMap(g=>g.rules));return true
+        }catch{return false}};
+        """
         let source = """
         const send=(op,data)=>window.webkit.messageHandlers.workshop.postMessage({op,data});
         window.SettingsHost={name:()=>\(nameJSON),close:()=>send('close',{}),apply:raw=>{if(raw.length>48000)return false;send('apply',JSON.parse(raw));return true}};
+        window.FolderStream={pick:(id,pattern)=>send('folder',{id,pattern}),pickForTool:(id,pattern)=>send('folder',{id,pattern}),acknowledgeBatch:()=>{},cancel:id=>send('cancelFolder',{id}),open:(id,key)=>send('openFile',{id,key})};
         window.Plan={command:(op,payload)=>send('plan',{op,payload})};
         window.Snippets={exportFile:body=>send('export',body),importFile:()=>send('import',{})};
         window.NativeCapabilities={describe:()=>JSON.stringify({version:1,operations:['page']}),request:(token,raw)=>send('feature',JSON.parse(raw)).then(()=>window.dispatchEvent(new CustomEvent('native-capability',{detail:{ok:true,token}})),e=>window.dispatchEvent(new CustomEvent('native-capability',{detail:{ok:false,token,error:{message:String(e)}}})))};
         """
-        ctrl.addUserScript(WKUserScript(source:source,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+        ctrl.addUserScript(WKUserScript(source:source+"\n"+surfaceGlue,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         web=WKWebView(frame:.zero,configuration:config); web.navigationDelegate=self
         web.translatesAutoresizingMaskIntoConstraints=false
         view.addSubview(web); let g=view.safeAreaLayoutGuide
@@ -112,7 +134,7 @@ final class WorkshopController: UIViewController, WKNavigationDelegate, WKScript
         do {
             switch op {
             case "close":
-                dismiss(animated:true,completion:onDismiss)
+                clearFolder(); dismiss(animated:true,completion:onDismiss)
             case "apply":
                 let bytes=try JSONSerialization.data(withJSONObject:data)
                 guard bytes.count<=64000 else { throw URLError(.dataLengthExceedsMaximum) }
@@ -120,6 +142,21 @@ final class WorkshopController: UIViewController, WKNavigationDelegate, WKScript
             case "plan":
                 guard let name=data["op"] as? String, let payload=data["payload"] as? String else { throw URLError(.cannotParseResponse) }
                 plan.command(name,payload:payload)
+            case "surface":
+                guard surfaces != nil,let rules=body["data"] as? [[String:Any]], rules.allSatisfy({$0["kind"] as? String=="dom"}) else { throw URLError(.unsupportedURL) }
+                let bytes=try JSONSerialization.data(withJSONObject:rules)
+                guard bytes.count<=250000 else { throw URLError(.dataLengthExceedsMaximum) }
+                UserDefaults.standard.set(bytes,forKey:"workshop.surfaces")
+            case "folder":
+                guard presentedViewController==nil,let id=data["id"] as? String,let glob=data["pattern"] as? String,!id.isEmpty,glob.count<=256 else { throw URLError(.cannotParseResponse) }
+                clearFolder();folderRequest=(id,glob);scanID=id
+                let picker=UIDocumentPickerViewController(forOpeningContentTypes:[.folder],asCopy:false)
+                picker.delegate=self;present(picker,animated:true)
+            case "cancelFolder":
+                if scanID==data["id"] as? String { clearFolder() }
+            case "openFile":
+                guard scanID==data["id"] as? String, let key=data["key"] as? String, let file=fileRefs[key], presentedViewController==nil else { throw URLError(.fileDoesNotExist) }
+                previewFile=file as NSURL;let q=QLPreviewController();q.dataSource=self;present(q,animated:true)
             case "feature":
                 guard presentedViewController==nil, data["op"] as? String=="page", let id=data["featureId"] as? String, !id.isEmpty, let html=data["html"] as? String, html.utf16.count<=48000 else { throw URLError(.unsupportedURL) }
                 let page=FeatureDocument(id,html), config=WKWebViewConfiguration()
@@ -145,11 +182,63 @@ final class WorkshopController: UIViewController, WKNavigationDelegate, WKScript
             reply(NSNull(),nil)
         } catch { reply(nil,error.localizedDescription) }
     }
-    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { clearExport() }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        if let request=folderRequest { event("folder-result",["id":request.id,"type":"cancelled"]);clearFolder() }
+        clearExport()
+    }
+    private func clearFolder() {
+        scanTask?.cancel();scanTask=nil
+        scope?.stopAccessingSecurityScopedResource();scope=nil
+        scanID=nil;folderRequest=nil;fileRefs=[:];previewFile=nil
+    }
+    func numberOfPreviewItems(in controller:QLPreviewController)->Int { previewFile==nil ? 0 : 1 }
+    func previewController(_ controller:QLPreviewController,previewItemAt index:Int)->QLPreviewItem { previewFile! }
+    private func listFolder(_ root:URL,_ id:String,_ glob:String) {
+        guard root.startAccessingSecurityScopedResource() else {
+            event("folder-result",["id":id,"type":"error","message":"Folder access denied."]);return
+        }
+        scope=root;event("folder-result",["id":id,"type":"start"])
+        scanTask=Task.detached(priority:.utility) { [weak self] in
+            // Keep a separate scope while the enumeration finishes after cancellation.
+            let scoped=root.startAccessingSecurityScopedResource()
+            defer { if scoped { root.stopAccessingSecurityScopedResource() } }
+            let keys:[URLResourceKey]=[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey,.contentTypeKey]
+            var skipped=0
+            guard let files=FileManager.default.enumerator(at:root,includingPropertiesForKeys:keys,options:[.skipsHiddenFiles],errorHandler:{_,_ in skipped+=1;return true}) else {
+                await self?.folderEvent(id,["type":"error","message":"Could not list this folder."],[:]);return
+            }
+            var batch:[[String:Any]]=[],refs:[String:URL]=[:]
+            let pattern="^"+NSRegularExpression.escapedPattern(for:glob).replacingOccurrences(of:"\\*",with:".*").replacingOccurrences(of:"\\?",with:".")+"$"
+            while let url=files.nextObject() as? URL {
+                if Task.isCancelled { return }
+                guard let v=try? url.resourceValues(forKeys:Set(keys)) else { skipped+=1;continue }
+                if v.isSymbolicLink==true { files.skipDescendants();continue }; if v.isRegularFile != true { continue }
+                let path=url.pathComponents.dropFirst(root.pathComponents.count).joined(separator:"/")
+                let candidate=glob.contains("/") ? path : url.lastPathComponent
+                guard candidate.range(of:pattern,options:[.regularExpression,.caseInsensitive]) != nil else { continue }
+                let key=UUID().uuidString;refs[key]=url
+                batch.append(["key":key,"name":url.lastPathComponent,"path":path,"size":v.fileSize ?? -1,"mime":v.contentType?.preferredMIMEType ?? "application/octet-stream"])
+                if batch.count>=48 {
+                    await self?.folderEvent(id,["type":"batch","files":batch,"skipped":skipped],refs)
+                    batch=[];refs=[:]
+                }
+            }
+            if !batch.isEmpty { await self?.folderEvent(id,["type":"batch","files":batch,"skipped":skipped],refs) }
+            await self?.folderEvent(id,["type":"done","skipped":skipped],[:])
+        }
+    }
+    private func folderEvent(_ id:String,_ values:[String:Any],_ refs:[String:URL]) {
+        guard scanID==id else { return };fileRefs.merge(refs){_,new in new}
+        var d=values;d["id"]=id;event("folder-result",d)
+    }
     private func clearExport() {
         if let file=exportFile { try? FileManager.default.removeItem(at:file.deletingLastPathComponent()); exportFile=nil }
     }
     func documentPicker(_ controller: UIDocumentPickerViewController,didPickDocumentsAt urls:[URL]) {
+        if let request=folderRequest {
+            folderRequest=nil
+            if let root=urls.first { listFolder(root,request.id,request.pattern) } else { clearFolder() };return
+        }
         if exportFile != nil { clearExport();return }
         do {
             guard let url=urls.first, (try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? Int.max)<=2_000_000 else { throw URLError(.dataLengthExceedsMaximum) }

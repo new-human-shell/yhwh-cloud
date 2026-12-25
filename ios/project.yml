@@ -11,6 +11,7 @@ targets:
     sources:
       - Sources
       - Resources/Assets.xcassets
+      - Resources/surface.js
       - path: ../dist/box
         type: folder
         buildPhase: resources

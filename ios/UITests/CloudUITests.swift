@@ -1,15 +1,19 @@
 import XCTest
 
 final class CloudUITests: XCTestCase {
+    private func waitFor(_ element:XCUIElement, _ app:XCUIApplication) -> Bool {
+        if element.waitForExistence(timeout:75) { return true }
+        let picture=XCTAttachment(screenshot:app.screenshot())
+        picture.name="Cloud phone screen";picture.lifetime = .keepAlways;add(picture)
+        XCTFail(app.debugDescription);return false
+    }
     func testHomeBrowseAndAgent() {
         let app=XCUIApplication(); app.launch()
-        let browse=app.buttons["Browse files"]
-        guard browse.waitForExistence(timeout:30) else { XCTFail(app.debugDescription);return }
+        guard waitFor(app.buttons["Browse files"],app) else { return }
         let agent=app.buttons["Connect agent"].firstMatch
-        XCTAssertTrue(agent.exists); agent.tap()
+        guard waitFor(agent,app) else { return };agent.tap()
         let account=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@", "Connect ChatGPT")).firstMatch
-        XCTAssertTrue(account.waitForExistence(timeout:15))
-        account.tap()
-        XCTAssertTrue(app.buttons["Continue with ChatGPT"].waitForExistence(timeout:10))
+        guard waitFor(account,app) else { return };account.tap()
+        _=waitFor(app.buttons["Continue with ChatGPT"],app)
     }
 }

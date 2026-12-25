@@ -29,6 +29,9 @@ final class CloudApp: UIResponder, UIApplicationDelegate {
 final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate {
     private var web: WKWebView!
     private var store: BoxStore?
+    private let home=URL(string:"yhwhapp://editor/index.html")!
+    private var started=false
+    private var retry:UIButton?
     private var pickReply: ((Any?,String?)->Void)?
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -49,15 +52,42 @@ final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessage
             web.scrollView.contentInsetAdjustmentBehavior = .never; web.translatesAutoresizingMaskIntoConstraints=false
             view.addSubview(web);let g=view.safeAreaLayoutGuide
             NSLayoutConstraint.activate([web.topAnchor.constraint(equalTo:g.topAnchor),web.bottomAnchor.constraint(equalTo:g.bottomAnchor),web.leadingAnchor.constraint(equalTo:g.leadingAnchor),web.trailingAnchor.constraint(equalTo:g.trailingAnchor)])
-            web.load(URLRequest(url:URL(string:"yhwhapp://editor/index.html")!))
+
         } catch { let title=UILabel();title.text=error.localizedDescription;title.textColor = .white;title.frame=view.bounds;title.textAlignment = .center;view.addSubview(title) }
+    }
+    override func viewDidAppear(_ animated:Bool) {
+        super.viewDidAppear(animated)
+        startIfNeeded()
+    }
+    private func startIfNeeded() {
+        guard !started,let web else {return}
+        started=true
+        web.load(URLRequest(url:home))
+    }
+    func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {
+        started=false
+        if viewIfLoaded?.window != nil { startIfNeeded() }
+    }
+    func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) {
+        guard (error as NSError).code != NSURLErrorCancelled,retry==nil else {return}
+        let button=UIButton(type:.system)
+        button.setTitle("Reopen YHWH Cloud",for:.normal)
+        button.addAction(UIAction{ [weak self] _ in
+            self?.retry?.removeFromSuperview();self?.retry=nil
+            self?.started=false;self?.startIfNeeded()
+        },for:.touchUpInside)
+        button.translatesAutoresizingMaskIntoConstraints=false;view.addSubview(button)
+        NSLayoutConstraint.activate([button.centerXAnchor.constraint(equalTo:view.centerXAnchor),button.centerYAnchor.constraint(equalTo:view.centerYAnchor)])
+        retry=button
     }
     private func refreshSurface() {
         web.callAsyncJavaScript("window.__yhwhSurface?.set(rules)",arguments:["rules":WorkshopController.surfaceRules],in:nil,in:.page,completionHandler:nil)
     }
-    func webView(_ web:WKWebView,didFinish navigation:WKNavigation!) { refreshSurface() }
+    func webView(_ web:WKWebView,didFinish navigation:WKNavigation!) {
+        retry?.removeFromSuperview();retry=nil;refreshSurface()
+    }
     func backgroundRefresh(_ task:BGTask) {
-        loadViewIfNeeded()
+        loadViewIfNeeded();startIfNeeded()
         var finished=false
         func complete(_ success:Bool) {
             if !finished { finished=true;task.setTaskCompleted(success:success) }

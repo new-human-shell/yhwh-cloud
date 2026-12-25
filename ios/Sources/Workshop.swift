@@ -123,7 +123,10 @@ final class WorkshopController: UIViewController, WKNavigationDelegate, WKScript
         web.translatesAutoresizingMaskIntoConstraints=false
         view.addSubview(web); let g=view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([web.topAnchor.constraint(equalTo:g.topAnchor),web.bottomAnchor.constraint(equalTo:g.bottomAnchor),web.leadingAnchor.constraint(equalTo:g.leadingAnchor),web.trailingAnchor.constraint(equalTo:g.trailingAnchor)])
-        web.load(URLRequest(url:URL(string:"yhwhapp://agent/index.html")!))
+    }
+    override func viewDidAppear(_ animated:Bool) {
+        super.viewDidAppear(animated)
+        if web.url==nil { web.load(URLRequest(url:URL(string:"yhwhapp://agent/index.html")!)) }
     }
     func webView(_ view: WKWebView,decidePolicyFor action: WKNavigationAction,decisionHandler: @escaping (WKNavigationActionPolicy)->Void) {
         decisionHandler(action.targetFrame?.isMainFrame==true && action.request.url?.absoluteString=="yhwhapp://agent/index.html" ? .allow : .cancel)

@@ -22,8 +22,8 @@ targets:
       PRODUCT_BUNDLE_IDENTIFIER: com.thedynamiclinker.yhwh.cloud
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       INFOPLIST_FILE: Info.plist
-      MARKETING_VERSION: 2.3.1
-      CURRENT_PROJECT_VERSION: 1
+      MARKETING_VERSION: 2.6.2
+      CURRENT_PROJECT_VERSION: 115
       TARGETED_DEVICE_FAMILY: "1,2"
   YHWHCloudTests:
     type: bundle.unit-test

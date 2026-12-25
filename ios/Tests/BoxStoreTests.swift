@@ -8,6 +8,8 @@ final class BoxStoreTests: XCTestCase {
         let store=try BoxStore(directory:dir)
         let index=try await store.call("boxes",[:]) as! Fields
         let box=try XCTUnwrap(index["active"] as? String)
+        let offline=try await store.call("connection",["box":box])
+        XCTAssertTrue(offline is NSNull)
         let path="Family/First note.md"
         let args: Fields=["box":box,"path":path,"expected":NSNull(),"data":Data("Hello".utf8).base64EncodedString()]
         let current=try await store.call("write",args) as! Fields

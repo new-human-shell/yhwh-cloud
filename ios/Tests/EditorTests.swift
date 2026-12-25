@@ -14,7 +14,7 @@ final class EditorTests: XCTestCase {
         web.configuration.userContentController.addUserScript(WKUserScript(source:monitor,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         web.reload()
         for _ in 0..<150 {
-            let home=try? await web.evaluateJavaScript("!!document.querySelector('.cloud-home')") as? Bool
+            let home=try? await web.evaluateJavaScript("!!document.querySelector('.cloud-home') && !document.querySelector('dialog[open],[role=dialog]')") as? Bool
             if home==true { return }
             try await Task.sleep(nanoseconds:100_000_000)
         }

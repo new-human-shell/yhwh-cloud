@@ -134,6 +134,9 @@ actor BoxStore {
             guard code == errSecSuccess else { throw BoxError("Could not save this account in Keychain.") }
             return save
         }
+        // The local editor can open offline before the device has ever granted
+        // Keychain access. Consult Keychain only for boxes with a saved login.
+        if !UserDefaults.standard.bool(forKey:"dav.connected."+id) { return nil }
         var get = query; get[kSecReturnData as String] = true
         var value: CFTypeRef?
         let code = SecItemCopyMatching(get as CFDictionary,&value)
@@ -164,6 +167,7 @@ actor BoxStore {
             var config: Fields = [:]
             if !s("url").isEmpty { config=["url":try endpoint(s("url")).absoluteString,"user":s("user"),"password":s("password")] }
             _ = try secret(box.id,save:config)
+            UserDefaults.standard.set(!config.isEmpty,forKey:"dav.connected."+box.id)
             let connected = try boxes.contains { try secret($0.id) != nil }
             UserDefaults.standard.set(connected,forKey:"hasCloudConnections")
             return ["temporary":false]

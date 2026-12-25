@@ -163,7 +163,10 @@ actor BoxStore {
         if method=="connect" {
             var config: Fields = [:]
             if !s("url").isEmpty { config=["url":try endpoint(s("url")).absoluteString,"user":s("user"),"password":s("password")] }
-            _ = try secret(box.id,save:config); return ["temporary":false]
+            _ = try secret(box.id,save:config)
+            let connected = try boxes.contains { try secret($0.id) != nil }
+            UserDefaults.standard.set(connected,forKey:"hasCloudConnections")
+            return ["temporary":false]
         }
         if method=="connection" {
             guard var config=try secret(box.id) else { return NSNull() }

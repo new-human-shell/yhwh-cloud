@@ -2203,7 +2203,21 @@ function watchBoxes() {
   window.addEventListener("online", all);
   window.addEventListener("focus", () => refresh().catch(error));
 }
-main().catch((e) => {
+const initialized = main();
+if (window.YhwhIOS) {
+  window.refreshIOSBoxes = async () => {
+    await initialized;
+    await window.flushBox();
+    let succeeded = true;
+    for (const {id} of store.boxes) {
+      while (status(id).running) await new Promise(resolve => setTimeout(resolve, 200));
+      await run(id, hooks);
+      if (status(id).icon === "cloud-off") succeeded = false;
+    }
+    return succeeded;
+  };
+}
+initialized.catch((e) => {
   app.textContent = "Cannot open this box · " + e.message;
   if (store) {
     box = store.boxes.find((b) => b.id === store.active) || store.boxes[0];

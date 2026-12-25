@@ -1,11 +1,25 @@
 import UIKit
+import BackgroundTasks
 import WebKit
 import UniformTypeIdentifiers
 
 @main
 final class CloudApp: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
+    private static let refreshID="com.thedynamiclinker.yhwh.cloud.refresh"
+    static func schedule() {
+        guard UserDefaults.standard.bool(forKey:"hasCloudConnections") else { return }
+        let request=BGAppRefreshTaskRequest(identifier:refreshID)
+        request.earliestBeginDate=Date(timeIntervalSinceNow:30*60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+    func applicationDidEnterBackground(_ application:UIApplication) { Self.schedule() }
     func application(_ app: UIApplication,didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier:Self.refreshID,using:.main) { [weak self] task in
+            Self.schedule()
+            guard let editor=self?.window?.rootViewController as? CloudEditor else { task.setTaskCompleted(success:false);return }
+            editor.backgroundRefresh(task)
+        }
         let w=UIWindow(frame:UIScreen.main.bounds); window=w
         w.rootViewController=CloudEditor(); w.makeKeyAndVisible();return true
     }
@@ -42,6 +56,28 @@ final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessage
         web.callAsyncJavaScript("window.__yhwhSurface?.set(rules)",arguments:["rules":WorkshopController.surfaceRules],in:nil,in:.page,completionHandler:nil)
     }
     func webView(_ web:WKWebView,didFinish navigation:WKNavigation!) { refreshSurface() }
+    func backgroundRefresh(_ task:BGTask) {
+        loadViewIfNeeded()
+        var finished=false
+        func complete(_ success:Bool) {
+            if !finished { finished=true;task.setTaskCompleted(success:success) }
+        }
+        let refresh=Task { @MainActor in
+            guard let web else { complete(false);return }
+            // A cold launch can start before WebKit finishes loading the editor.
+            for _ in 0..<100 {
+                if Task.isCancelled { return }
+                if (try? await web.evaluateJavaScript("typeof window.refreshIOSBoxes === 'function'") as? Bool)==true { break }
+                try? await Task.sleep(nanoseconds:100_000_000)
+            }
+            if Task.isCancelled { return }
+            do {
+                let ok=try await web.callAsyncJavaScript("return await window.refreshIOSBoxes()",arguments:[:],in:nil,in:.page)
+                complete(ok as? Bool==true)
+            } catch { complete(false) }
+        }
+        task.expirationHandler={ DispatchQueue.main.async { refresh.cancel();complete(false) } }
+    }
     func flush() {
         guard let web else { return }
         var token:UIBackgroundTaskIdentifier = .invalid

@@ -3,11 +3,25 @@ name: Android preview
 on:
   push:
     branches: [master]
-    paths-ignore: ['.github/workflows/**', 'AGENTS.md']
+    paths:
+      - android/**
+      - '!android/*.md'
+      - '!android/src/test/**'
+      - '!android/src/androidTest/**'
+      - box/**
+      - '!box/*.test.mjs'
+      - '!box/bridge.md'
+      - client/fonts/**
+      - client/images/**
+      - client/styles/_inter.scss
+      - package.json
+      - package-lock.json
+      - Makefile
+      - .nvmrc
   workflow_dispatch:
     inputs:
       full_tests:
-        description: Run editor, Android unit and lint checks
+        description: Run editor, Android unit and lint checks without publishing
         type: boolean
         default: false
 
@@ -36,7 +50,9 @@ jobs:
           cache: gradle
       - name: Install Android SDK components
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt2" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          fi
           echo "PREVIEW_CODE=$((GITHUB_RUN_NUMBER + 101))" >> "$GITHUB_ENV"
       - name: Install bundled editor dependencies
         run: npm ci --no-audit --no-fund
@@ -49,7 +65,7 @@ jobs:
           ./gradlew -PpreviewCode="$PREVIEW_CODE" testReleaseUnitTest lintRelease
       - name: Build the unsigned preview
         working-directory: android
-        run: ./gradlew -PpreviewCode="$PREVIEW_CODE" assembleRelease
+        run: ./gradlew --build-cache -PpreviewCode="$PREVIEW_CODE" assembleRelease
       - name: Check the preview APK
         run: |
           cp android/build/outputs/apk/release/yhwh-cloud-release-unsigned.apk preview.apk

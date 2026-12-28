@@ -23,7 +23,9 @@ shows horizontal rules as you edit. Turn spellcheck on in Editor settings.
 
 **Open installed updater** on the download page takes you straight to the update list. Cloud includes itself when a newer release is available.
 
-GitHub builds the download-channel package on pushes to `master`. The site publisher signs it with the existing certificate. The Android package ID still ends in `.preview` so it upgrades in place. The standalone build has a separate private data directory. Use one syncing client per local folder.
+GitHub builds the download-channel package on Android and shared editor changes to `master`. The site publisher signs it with the existing certificate. The Android package ID still ends in `.preview` so it upgrades in place. The standalone build has a separate private data directory. Use one syncing client per local folder.
+
+For editor, browser, Android unit and lint checks, run **Android preview** from Actions with `full_tests` selected. Manual runs leave the published APK untouched.
 
 ## Open the remote copy
 

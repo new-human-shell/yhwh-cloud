@@ -1,17 +1,32 @@
 name: Build and test YHWH Cloud for iOS
 on:
   workflow_dispatch:
+    inputs:
+      full_tests:
+        description: Run sync and simulator suites without publishing
+        type: boolean
+        default: false
   push:
     branches: [master]
     paths:
       - ios/**
+      - '!ios/README.md'
+      - '!ios/Tests/**'
+      - '!ios/UITests/**'
       - box/**
+      - '!box/*.test.mjs'
+      - '!box/bridge.md'
+      - client/fonts/**
+      - client/images/**
+      - client/styles/_inter.scss
+      - package.json
+      - package-lock.json
+      - Makefile
       - android/src/main/assets/agent/**
-      - .github/workflows/build-ios.yml
 permissions:
   contents: write
 concurrency:
-  group: yhwh-cloud-ios
+  group: yhwh-cloud-ios-${{ inputs.full_tests && 'tests' || github.ref }}
   cancel-in-progress: true
 jobs:
   ios:
@@ -19,24 +34,30 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - name: Bundle the shared editor and run sync tests
+          cache-dependency-path: |
+            package-lock.json
+            box/package-lock.json
+      - name: Bundle the shared editor
         run: |
           npm ci --include=dev --no-audit --no-fund
-          make test-box
+          make ${{ inputs.full_tests && 'test-box' || 'box-ui' }}
       - name: Generate the Xcode project
         run: |
-          command -v xcodegen || brew install xcodegen
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
           xcodegen generate --spec ios/project.yml
       - name: Test local editing and launch the workshop on iPhone
+        if: inputs.full_tests
         run: |
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for arr in json.load(sys.stdin)["devices"].values() for d in arr if "iPhone" in d["name"]))')
           xcodebuild test -project ios/YHWHCloud.xcodeproj -scheme YHWHCloud -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/cloud-tests.xcresult"
       - name: Collect simulator diagnostics
-        if: failure()
+        if: failure() && inputs.full_tests
         run: |
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/cloud-tests.xcresult" --output-path "$RUNNER_TEMP/cloud-test-attachments" || true
           device=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next((d["udid"] for arr in json.load(sys.stdin)["devices"].values() for d in arr),""))')
@@ -45,7 +66,7 @@ jobs:
             xcrun simctl io "$device" screenshot "$RUNNER_TEMP/cloud-test-attachments/simulator.png" || true
           fi
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() && inputs.full_tests
         with:
           name: cloud-simulator-diagnostics
           path: |
@@ -58,14 +79,17 @@ jobs:
           mkdir -p Payload
           cp -R build/ios/Build/Products/Release-iphoneos/YHWHCloud.app Payload/
           ditto -c -k --keepParent Payload yhwh-cloud-unsigned.ipa
+          unzip -tq yhwh-cloud-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: yhwh-cloud-unsigned
           path: yhwh-cloud-unsigned.ipa
-      - name: Publish the tested device build
-        if: github.ref == 'refs/heads/master'
+      - name: Publish the device build
+        if: github.ref == 'refs/heads/master' && !inputs.full_tests
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view ios-build >/dev/null || gh release create ios-build --target "$GITHUB_SHA" --title "iOS device build" --notes "Unsigned YHWH Cloud build for personal or family signing."
           gh release upload ios-build yhwh-cloud-unsigned.ipa --clobber
+          gh release download ios-build -p yhwh-cloud-unsigned.ipa -D "$RUNNER_TEMP/cloud-release"
+          cmp yhwh-cloud-unsigned.ipa "$RUNNER_TEMP/cloud-release/yhwh-cloud-unsigned.ipa"

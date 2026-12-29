@@ -122,7 +122,12 @@ final class SuiteCatalog {
                 "com.thedynamiclinker.yhwh.tenistime.preview",
                 "YHWH Alarm",
                 "alarm.apk",
-                "be5a3d89241c7eebb047f31c97dd6a7ecd7416e291cd1d04a762841372cfcdfc")
+                "be5a3d89241c7eebb047f31c97dd6a7ecd7416e291cd1d04a762841372cfcdfc"),
+        new App(
+                "org.ld0.yhwh.helth",
+                "YHWH Helth",
+                "yhwh-helth.apk",
+                "7e9084ce773159d6257d47a731e6402691fe45e48c091dd5a3e8ae9285561bda")
     };
 
     static final class Release {

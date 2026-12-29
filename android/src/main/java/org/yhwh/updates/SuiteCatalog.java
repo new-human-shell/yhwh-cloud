@@ -55,6 +55,8 @@ final class SuiteCatalog {
         }
     }
 
+    // Older clients require exactly these first eight packages in the apps array.
+    private static final int ORIGINAL_COUNT = 8;
     static final App[] APPS = {
         new App(
                 "org.rootenterprise.yhwhmobile",
@@ -78,7 +80,7 @@ final class SuiteCatalog {
                 "e4a6f2322a08ee47fa791f3e9ed82a7b8e95deb29b7ff3c43517f08e34fec2d0"),
         new App(
                 "com.thedynamiclinker.yhwh.health.mobile",
-                "YHWH Health",
+                "YHWH Health · Original",
                 "yhwh-health.apk",
                 "84d701e4a2c03b2dce1496a2733ba51f662e91d8601574cc72e4a9b8e1461467"),
         new App(
@@ -95,7 +97,27 @@ final class SuiteCatalog {
                 "org.rootenterprise.nostalgia.maker",
                 "Nostalgia",
                 "nostalgia.apk",
-                "f6f8e84900f3f8277e8333a43759d835109f13284176e47737d324d82b3f09c8")
+                "f6f8e84900f3f8277e8333a43759d835109f13284176e47737d324d82b3f09c8"),
+        new App(
+                "dev.rskottap.yhwhhealth.journal",
+                "YHWH Health · Journal",
+                "yhwh-journal.apk",
+                "e1ccc516e740be28a6cac10feaae2d0d570071ccf4e9b399a34e876578d53465"),
+        new App(
+                "org.ld0.tabulate",
+                "Tabulate",
+                "tabulate.apk",
+                "814dbec83d84d89356b12ea4b38912c76761bd6af6ec3c5772fe630b1fa7ab1f"),
+        new App(
+                "org.ld0.lanternduel",
+                "TouchRis 2",
+                "touchris-2.apk",
+                "397bd22286a2ea260a92654ef0144b17f7e7439c68e8480036aa082be643ce71"),
+        new App(
+                "org.ld0.dos",
+                "DOS",
+                "loom.apk",
+                "37bc6e9ae78c2d3555eacd352b3adde9822fbb865df52631e07551790a23864e")
     };
 
     static final class Release {
@@ -135,15 +157,22 @@ final class SuiteCatalog {
         JSONObject data = new JSONObject(json);
         if (data.getInt("schema") != 1) throw new IOException("Unsupported release feed version.");
         JSONArray rows = data.getJSONArray("apps");
-        if (rows.length() != APPS.length) throw new IOException("The release feed is incomplete.");
+        if (rows.length() != ORIGINAL_COUNT) throw new IOException("The release feed is incomplete.");
+        // The extension is absent in older cached feeds. Only locally pinned packages
+        // can be updated, even when the server starts advertising more applications.
+        JSONArray extra = data.has("additionalApps") ? data.getJSONArray("additionalApps") : new JSONArray();
         Map<String, App> known = new HashMap<>();
-        for (App app : APPS) known.put(app.pkg, app);
+        for (int i = 0; i < ORIGINAL_COUNT; i++) known.put(APPS[i].pkg, APPS[i]);
         Set<String> seen = new HashSet<>();
         List<Release> releases = new ArrayList<>();
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject row = rows.getJSONObject(i);
+        for (int i = 0; i < rows.length() + extra.length(); i++) {
+            if (i == ORIGINAL_COUNT) {
+                for (int j = ORIGINAL_COUNT; j < APPS.length; j++) known.put(APPS[j].pkg, APPS[j]);
+            }
+            JSONObject row = i < ORIGINAL_COUNT ? rows.getJSONObject(i) : extra.getJSONObject(i - ORIGINAL_COUNT);
             String pkg = row.getString("packageName");
             App app = known.get(pkg);
+            if (app == null && i >= ORIGINAL_COUNT) continue;
             if (app == null || !seen.add(pkg))
                 throw new IOException("Unexpected package in the release feed.");
             String hash = row.getString("sha256").toLowerCase(Locale.ROOT);

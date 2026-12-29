@@ -33,6 +33,10 @@
         <package android:name="org.rootenterprise.ancestral"/>
         <package android:name="com.thedynamiclinker.optimal"/>
         <package android:name="org.rootenterprise.nostalgia.maker"/>
+        <package android:name="dev.rskottap.yhwhhealth.journal"/>
+        <package android:name="org.ld0.tabulate"/>
+        <package android:name="org.ld0.lanternduel"/>
+        <package android:name="org.ld0.dos"/>
     </queries>
         <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BODY_SENSORS" />

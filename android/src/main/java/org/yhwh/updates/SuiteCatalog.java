@@ -117,7 +117,12 @@ final class SuiteCatalog {
                 "org.ld0.dos",
                 "DOS",
                 "loom.apk",
-                "37bc6e9ae78c2d3555eacd352b3adde9822fbb865df52631e07551790a23864e")
+                "37bc6e9ae78c2d3555eacd352b3adde9822fbb865df52631e07551790a23864e"),
+        new App(
+                "com.thedynamiclinker.yhwh.tenistime.preview",
+                "YHWH Alarm",
+                "alarm.apk",
+                "be5a3d89241c7eebb047f31c97dd6a7ecd7416e291cd1d04a762841372cfcdfc")
     };
 
     static final class Release {

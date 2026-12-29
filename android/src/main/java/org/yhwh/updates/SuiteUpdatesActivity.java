@@ -16,11 +16,15 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+
+import com.thedynamiclinker.yhwh.cloud.R;
 
 import java.lang.ref.WeakReference;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -68,13 +72,10 @@ public final class SuiteUpdatesActivity extends Activity {
         if (state != null) {
             requestingPermission = state.getBoolean("requestingPermission");
         }
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(16), dp(12), dp(16), dp(16));
-        scroll.addView(column);
+        LinearLayout screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
         if (Build.VERSION.SDK_INT >= 35) {
-            scroll.setOnApplyWindowInsetsListener(
+            screen.setOnApplyWindowInsetsListener(
                     (view, insets) -> {
                         android.graphics.Insets bars =
                                 insets.getInsets(
@@ -86,13 +87,29 @@ public final class SuiteUpdatesActivity extends Activity {
         }
         LinearLayout heading = new LinearLayout(this);
         heading.setGravity(Gravity.CENTER_VERTICAL);
-        column.addView(heading);
-        Button back = button(heading, "‹", v -> finish());
+        heading.setPadding(dp(16), dp(10), dp(16), dp(6));
+        screen.addView(heading);
+        ImageButton back = new ImageButton(this);
+        back.setImageResource(R.drawable.updates_back);
+        back.setBackgroundResource(R.drawable.updates_back_button);
+        back.setScaleType(ImageView.ScaleType.CENTER);
+        back.setPadding(0, 0, 0, 0);
         back.setContentDescription("Back");
-        back.setMinWidth(0);
-        back.setMinimumWidth(0);
+        back.setTooltipText("Back");
+        back.setOnClickListener(v -> finish());
+        LinearLayout.LayoutParams target = new LinearLayout.LayoutParams(dp(52), dp(52));
+        target.setMarginEnd(dp(14));
+        heading.addView(back, target);
         TextView title = label(heading, "App updates", 24);
         title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+
+        // Keep Back within reach even at the bottom of the release list.
+        ScrollView scroll = new ScrollView(this);
+        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(16), 0, dp(16), dp(16));
+        scroll.addView(column);
 
         status = label(column, "", 16);
         status.setPadding(0, dp(14), 0, dp(8));
@@ -130,7 +147,7 @@ public final class SuiteUpdatesActivity extends Activity {
                 });
         column.addView(automatic);
         label(column, "Checks twice a day. LD0 downloads use an unmetered connection. Automatic downloads never install apps.", 14);
-        setContentView(scroll);
+        setContentView(screen);
     }
 
     @Override

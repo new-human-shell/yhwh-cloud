@@ -36,7 +36,7 @@ public final class SuiteUpdateJob extends JobService {
         boolean scheduled = scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS;
         SuiteInstaller.prefs(c).edit().putBoolean("automatic", scheduled).commit();
         if (!scheduled)
-            SuiteInstaller.message(c, "Android could not schedule automatic updates. Try again.");
+            SuiteInstaller.message(c, "Android could not schedule automatic downloads. Try again.");
         return scheduled;
     }
 
@@ -45,10 +45,8 @@ public final class SuiteUpdateJob extends JobService {
         if (!enabled(this)) return false;
         AtomicBoolean current = new AtomicBoolean(true);
         running = current;
-        SuiteInstaller.run(
+        SuiteInstaller.download(
                 this,
-                SuiteInstaller.Action.DOWNLOAD,
-                null,
                 () -> current.get() && enabled(this),
                 () -> {
                     if (current.getAndSet(false)) jobFinished(params, false);

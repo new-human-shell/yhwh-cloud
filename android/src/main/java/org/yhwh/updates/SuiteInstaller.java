@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** The operating system owns installation, consent, and the final success/failure callback. */
@@ -71,87 +72,113 @@ final class SuiteInstaller {
 
     private static volatile SuiteCatalog.Report lastReport;
 
-    enum Action {
-        CHECK,
-        DOWNLOAD,
-        INSTALL
-    }
-
     static SuiteCatalog.Report report() {
         return lastReport;
     }
 
+    static boolean included(Context c, SuiteCatalog.Release release) {
+        return !release.hash.equals(prefs(c).getString("skip-" + release.app.pkg, null));
+    }
+
+    static void include(Context c, SuiteCatalog.Release release, boolean selected) {
+        prefs(c).edit().putString("skip-" + release.app.pkg, selected ? null : release.hash).apply();
+    }
+
+    static void notice(Context c, String text) {
+        prefs(c).edit().putString("installNotice", text).apply();
+        MAIN.post(SuiteUpdatesActivity::changed);
+    }
+
     static void sourceChanged(Context c) {
         lastReport = null;
-        whenIdle(c.getApplicationContext(), Action.CHECK);
+        whenIdle(c.getApplicationContext());
     }
 
-    private static void whenIdle(Context c, Action action) {
-        if (working()) MAIN.postDelayed(() -> whenIdle(c, action), 250);
-        else check(c, action, null);
+    private static void whenIdle(Context c) {
+        if (working()) MAIN.postDelayed(() -> whenIdle(c), 250);
+        else check(c);
     }
 
-    static void check(Context c, Action action, String onlyPackage) {
-        run(c, action, onlyPackage, () -> true, null);
+    static void check(Context c) {
+        refresh(c, false, () -> true, null);
     }
 
-    static void run(Context c, Action action, String onlyPackage, Active active, Completion done) {
+    static void download(Context c, Active active, Completion done) {
+        refresh(c, true, active, done);
+    }
+
+    private static void refresh(Context c, boolean download, Active active, Completion done) {
         Context app = c.getApplicationContext();
         if (!busy.compareAndSet(false, true)) {
             if (done != null) MAIN.post(done::finish);
             return;
         }
         String source = prefs(app).getString(SuiteCatalog.FOLDER, null);
-        Active current =
-                () ->
-                        active.get()
-                                && java.util.Objects.equals(
-                                        source, prefs(app).getString(SuiteCatalog.FOLDER, null));
+        Active current = () -> active.get()
+                && java.util.Objects.equals(source, prefs(app).getString(SuiteCatalog.FOLDER, null));
         MAIN.post(SuiteUpdatesActivity::changed);
-        IO.execute(
-                () -> {
-                    try {
-                        if (reconcile(app)) return;
-                        cleanupUncommitted(app);
-                        message(app, "Checking for updates…");
-                        SuiteCatalog.Report report = SuiteCatalog.check(app, source);
+        IO.execute(() -> {
+            try {
+                if (reconcile(app)) return;
+                cleanupUncommitted(app);
+                message(app, "Checking for updates…");
+                SuiteCatalog.Report report = SuiteCatalog.check(app, source);
+                if (!current.get()) return;
+                lastReport = report;
+                boolean downloaded = false;
+                if (download) {
+                    for (SuiteCatalog.Release release : report.available) {
                         if (!current.get()) return;
-                        lastReport = report;
-                        List<SuiteCatalog.Release> selected = new ArrayList<>(report.available);
-                        if (onlyPackage != null)
-                            selected.removeIf(r -> !r.app.pkg.equals(onlyPackage));
-                        if (!current.get()) return;
-                        if (action == Action.CHECK || selected.isEmpty()) {
-                            message(app, report.summary());
-                        } else if (action == Action.DOWNLOAD) {
-                            for (SuiteCatalog.Release release : selected) {
-                                if (!current.get()) return;
-                                message(app, "Preparing " + release.app.label + "…");
-                                SuiteCatalog.prepare(app, release);
-                            }
-                            message(app, "Updates downloaded. Open App updates to install.");
-                        } else if (allowed(app)) {
-                            install(app, selected, current);
-                        } else {
-                            message(
-                                    app,
-                                    "Allow updates from YHWH Cloud to install the available"
-                                            + " versions.");
-                        }
-                    } catch (Exception e) {
-                        if (!current.get()) return;
-                        lastReport = SuiteCatalog.inventory(app, new SuiteCatalog.Report());
-                        message(app, "Could not update: " + explain(e));
-                        Log.w("YhwhSuiteUpdates", "Update check or staging failed", e);
-                    } finally {
-                        busy.set(false);
-                        MAIN.post(
-                                () -> {
-                                    SuiteUpdatesActivity.changed();
-                                    if (done != null) done.finish();
-                                });
+                        if (!included(app, release)) continue;
+                        message(app, "Downloading " + release.app.label + "…");
+                        SuiteCatalog.prepare(app, release);
+                        downloaded = true;
                     }
+                }
+                message(app, downloaded ? "Updates downloaded. Review and approve them here." : report.summary());
+            } catch (Exception e) {
+                if (!current.get()) return;
+                message(app, "Could not check or download updates. " + explain(e));
+                Log.w("YhwhSuiteUpdates", "Update check or download failed", e);
+            } finally {
+                busy.set(false);
+                MAIN.post(() -> {
+                    SuiteUpdatesActivity.changed();
+                    if (done != null) done.finish();
                 });
+            }
+        });
+    }
+
+    // Only the visible review screen can request installation. Use exactly the versions it showed.
+    static void submit(SuiteUpdatesActivity screen, SuiteCatalog.Report report,
+                       String onlyPackage, Active foreground) {
+        if (!foreground.get() || report == null || !busy.compareAndSet(false, true)) return;
+        Context app = screen.getApplicationContext();
+        List<SuiteCatalog.Release> selected = new ArrayList<>();
+        for (SuiteCatalog.Release r : report.available) {
+            if (included(app, r) && (onlyPackage == null || onlyPackage.equals(r.app.pkg)))
+                selected.add(r);
+        }
+        notice(app, null);
+        IO.execute(() -> {
+            try {
+                if (reconcile(app)) return;
+                cleanupUncommitted(app);
+                if (report != lastReport || selected.isEmpty() || !foreground.get() || !allowed(app)) {
+                    notice(app, "Review the available updates and select the apps to install.");
+                    return;
+                }
+                install(app, selected, foreground);
+            } catch (Exception e) {
+                notice(app, "Update stopped. " + explain(e) + " Review your selection before trying again.");
+                message(app, report.summary());
+                Log.w("YhwhSuiteUpdates", "Installation request stopped", e);
+            } finally {
+                busy.set(false);
+                MAIN.post(SuiteUpdatesActivity::changed);
+            }
+        });
     }
 
     /** A process restart or self-update can occur between committing and receiving the result. */
@@ -191,7 +218,7 @@ final class SuiteInstaller {
         if (pkg != null) p.setAppPackageName(pkg);
         if (size > 0) p.setSize(size);
         if (Build.VERSION.SDK_INT >= 31)
-            p.setRequireUserAction(SessionParams.USER_ACTION_NOT_REQUIRED);
+            p.setRequireUserAction(SessionParams.USER_ACTION_REQUIRED);
         return p;
     }
 
@@ -216,10 +243,11 @@ final class SuiteInstaller {
         boolean committed = false;
         try {
             for (SuiteCatalog.Release r : available) {
-                if (!active.get()) return;
+                if (!active.get()) throw new IOException("The update screen closed.");
                 if (Build.VERSION.SDK_INT < 29 && !children.isEmpty()) break;
                 message(c, "Preparing " + r.app.label + " " + r.name + "…");
                 File apk = SuiteCatalog.prepare(c, r);
+                if (!active.get()) throw new IOException("The update screen closed.");
                 int id = create(c, pi, params(r.app.pkg, apk.length(), false), ids);
                 try (Session child = pi.openSession(id);
                         FileInputStream input = new FileInputStream(apk);
@@ -230,7 +258,7 @@ final class SuiteInstaller {
                 children.add(id);
                 expected.put(r.app.pkg, r.version);
             }
-            if (!active.get()) return;
+            if (!active.get()) throw new IOException("The update screen closed.");
             if (children.isEmpty()) {
                 message(c, "All installed apps are up to date.");
                 return;
@@ -272,16 +300,23 @@ final class SuiteInstaller {
                         .putBoolean("remaining", Build.VERSION.SDK_INT < 29 && available.size() > 1)
                         .putString(
                                 "message",
-                                "Android is installing "
+                                "Requesting approval for "
                                         + children.size()
                                         + " update"
                                         + (children.size() == 1 ? "" : "s")
                                         + "…")
                         .commit())
                     throw new IOException("Could not save the installation request.");
-                if (!active.get()) return;
-                target.commit(receiver.getIntentSender());
-                committed = true;
+                // Serialize the last foreground check with onPause. A job or a screen that
+                // has since closed cannot submit a session, even if downloading took minutes.
+                FutureTask<Boolean> request = new FutureTask<>(() -> {
+                    if (!active.get() || !allowed(c)) return false;
+                    target.commit(receiver.getIntentSender());
+                    return true;
+                });
+                MAIN.post(request);
+                committed = request.get();
+                if (!committed) throw new IOException("Approval must start from the update screen.");
             }
         } finally {
             if (!committed) {
@@ -329,16 +364,12 @@ final class SuiteInstaller {
     }
 
     private static void finish(Context c, boolean success, String message) {
-        boolean continueBatch = success && prefs(c).getBoolean("remaining", false);
+        boolean more = success && prefs(c).getBoolean("remaining", false);
         clear(c);
         if (success) lastReport = null;
-        message(c, message);
-        if (success)
-            MAIN.post(
-                    () ->
-                            whenIdle(
-                                    c.getApplicationContext(),
-                                    continueBatch ? Action.INSTALL : Action.CHECK));
+        notice(c, more ? "Updated one app. Select the next app to continue." : message);
+        message(c, "");
+        if (success) MAIN.post(() -> whenIdle(c.getApplicationContext()));
     }
 
     static String approvalKey(Context c) {
@@ -361,13 +392,13 @@ final class SuiteInstaller {
                 PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    static void retryMissingConfirmation(Context c) {
+    static void clearExpiredConfirmation(Context c) {
         if (!prefs(c).getBoolean("waiting", false) || pending(c) != null) return;
         int id = prefs(c).getInt("session", -1);
         if (id >= 0) abandon(c.getPackageManager().getPackageInstaller(), id);
         clear(c);
-        message(c, "The confirmation expired. Select an update to try again.");
-        check(c, Action.CHECK, null);
+        notice(c, "The confirmation expired. Review the apps before trying again.");
+        check(c);
     }
 
     static void result(Context c, Intent callback) {
@@ -387,7 +418,8 @@ final class SuiteInstaller {
                             .contains(Integer.toString(callbackId))) return;
             Intent confirm = callback.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm == null) {
-                message(c, "Android did not return a confirmation screen.");
+                abandon(c.getPackageManager().getPackageInstaller(), id);
+                finish(c, false, "Android did not return a confirmation screen. No retry was started.");
                 return;
             }
             PendingIntent previous = pending(c);
@@ -404,10 +436,7 @@ final class SuiteInstaller {
                     .remove("deliveredApproval")
                     .commit();
             message(c, "Android needs approval to finish these updates.");
-            if (SuiteUpdatesActivity.presentConfirmation(confirm)) {
-                prefs(c).edit().putInt("deliveredApproval", callbackId).commit();
-                return;
-            }
+            if (SuiteUpdatesActivity.presentConfirmation(confirm)) return;
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             Notification.Builder b;
             if (Build.VERSION.SDK_INT >= 26) {
@@ -430,12 +459,14 @@ final class SuiteInstaller {
         if (callbackId != id) return;
         boolean ok = status == PackageInstaller.STATUS_SUCCESS;
         String error = callback.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-        if (status == PackageInstaller.STATUS_FAILURE_ABORTED) error = "Update cancelled.";
-        finish(
-                c,
-                ok,
-                ok
-                        ? "Updates installed."
-                        : (error == null ? "Android could not install the update." : error));
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED)
+            error = "Update cancelled. Nothing will retry automatically.";
+        else if (status == PackageInstaller.STATUS_FAILURE_BLOCKED)
+            error = "Android blocked the update. Keep device protection on."
+                    + (error == null || error.isEmpty() ? "" : " " + error);
+        if (!ok)
+            error = (error == null ? "Android could not install the update." : error)
+                    + " Uncheck any app you want to skip, then submit the remaining updates.";
+        finish(c, ok, ok ? "Updates installed." : error);
     }
 }

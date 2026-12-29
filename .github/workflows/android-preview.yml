@@ -72,6 +72,11 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/aapt2" dump badging preview.apk > badging.txt
           grep -F "package: name='com.thedynamiclinker.yhwh.cloud.preview' versionCode='$PREVIEW_CODE'" badging.txt
+          if grep -F 'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION' badging.txt; then
+            echo 'App installs must require user approval.' >&2
+            exit 1
+          fi
+          echo 'Verified the APK does not request unattended update permission.'
           grep -Fx "application-label:'YHWH Cloud'" badging.txt
           grep -F "launchable-activity: name='com.thedynamiclinker.yhwh.cloud.BoxActivity'" badging.txt
           "$tools/zipalign" -c 4 preview.apk

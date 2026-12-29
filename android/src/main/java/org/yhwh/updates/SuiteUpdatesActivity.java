@@ -15,6 +15,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -22,6 +23,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Both the settings entry and the release page open this screen. The user chooses what to install.
@@ -34,8 +36,10 @@ public final class SuiteUpdatesActivity extends Activity {
     private Switch automatic;
     private TextView status, source;
     private ProgressBar progress;
+    private AtomicBoolean foreground;
+    private SuiteCatalog.Report displayed;
+
     private boolean requestingPermission, rendering;
-    private String requestedPackage;
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -63,7 +67,6 @@ public final class SuiteUpdatesActivity extends Activity {
         super.onCreate(state);
         if (state != null) {
             requestingPermission = state.getBoolean("requestingPermission");
-            requestedPackage = state.getString("requestedPackage");
         }
         ScrollView scroll = new ScrollView(this);
         LinearLayout column = new LinearLayout(this);
@@ -104,8 +107,9 @@ public final class SuiteUpdatesActivity extends Activity {
                 button(
                         actions,
                         "Check again",
-                        v -> SuiteInstaller.check(this, SuiteInstaller.Action.CHECK, null));
+                        v -> SuiteInstaller.check(this));
 
+        label(column, "Uncheck apps to skip them. Android will ask you to approve installation.", 14);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         column.addView(rows);
@@ -125,7 +129,7 @@ public final class SuiteUpdatesActivity extends Activity {
                     }
                 });
         column.addView(automatic);
-        label(column, "Checks about twice a day. LD0 downloads use an unmetered connection.", 14);
+        label(column, "Checks twice a day. LD0 downloads use an unmetered connection. Automatic downloads never install apps.", 14);
         setContentView(scroll);
     }
 
@@ -133,34 +137,20 @@ public final class SuiteUpdatesActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("requestingPermission", requestingPermission);
-        out.putString("requestedPackage", requestedPackage);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        foreground = new AtomicBoolean(true);
         visible = new WeakReference<>(this);
         render();
-        SharedPreferences prefs = SuiteInstaller.prefs(this);
-        int next = prefs.getInt("approvalSession", -1);
-        if (next >= 0
-                && next != prefs.getInt("deliveredApproval", -1)
-                && prefs.getBoolean("waiting", false)) {
-            PendingIntent pending = SuiteInstaller.pending(this);
-            if (pending != null) {
-                prefs.edit().putInt("deliveredApproval", next).commit();
-                try {
-                    pending.send();
-                    return;
-                } catch (PendingIntent.CanceledException ignored) {
-                }
-            }
-        }
-        if (!requestingPermission) SuiteInstaller.check(this, SuiteInstaller.Action.CHECK, null);
+        if (!requestingPermission) SuiteInstaller.check(this);
     }
 
     @Override
     protected void onPause() {
+        foreground.set(false);
         if (visible.get() == this) visible.clear();
         super.onPause();
     }
@@ -181,17 +171,44 @@ public final class SuiteUpdatesActivity extends Activity {
         }
     }
 
+    private CheckBox selection(SuiteCatalog.Release release, boolean enabled) {
+        CheckBox box = new CheckBox(this);
+        box.setContentDescription("Include " + release.app.label + " " + release.name);
+        box.setChecked(SuiteInstaller.included(this, release));
+        box.setEnabled(enabled);
+        box.setOnCheckedChangeListener((v, included) -> {
+            SuiteInstaller.include(this, release, included);
+            render();
+        });
+        return box;
+    }
+
+    private void updateButton(boolean waiting, boolean idle) {
+        int total = displayed == null ? 0 : displayed.available.size();
+        int count = 0;
+        if (displayed != null) {
+            for (SuiteCatalog.Release release : displayed.available)
+                if (SuiteInstaller.included(this, release)) count++;
+        }
+        String label = count == total ? "Update All" : "Update selected";
+        if (Build.VERSION.SDK_INT < 29 && count > 1) label = "Update first selected app";
+        update.setText(waiting ? "Finish update" : label);
+        update.setEnabled(waiting || (idle && count > 0));
+    }
+
     private void render() {
         SharedPreferences p = SuiteInstaller.prefs(this);
-        SuiteCatalog.Report report = SuiteInstaller.report();
+        displayed = SuiteInstaller.report();
+        SuiteCatalog.Report report = displayed;
         boolean waiting = p.getBoolean("waiting", false);
         boolean working = SuiteInstaller.working();
         boolean idle = p.getInt("session", -1) < 0 && !working;
         String text = p.getString("message", "Checking for updates…");
+        String notice = p.getString("installNotice", "");
+        if (!notice.isEmpty()) text = notice + (text.isEmpty() ? "" : "\n" + text);
         if (!text.contentEquals(status.getText())) status.setText(text);
         progress.setVisibility(working ? View.VISIBLE : View.GONE);
-        update.setText(waiting ? "Finish update" : "Update All");
-        update.setEnabled(waiting || (idle && report != null && !report.available.isEmpty()));
+        updateButton(waiting, idle);
         check.setEnabled(idle);
         folder.setEnabled(idle);
         channel.setEnabled(idle);
@@ -227,9 +244,10 @@ public final class SuiteUpdatesActivity extends Activity {
             if (report == null) continue;
             if (report.blocked.contains(app.pkg)) label(info, "Different signing certificate", 14);
             if (report.available.contains(release)) {
+                row.addView(selection(release, idle), 0);
                 Button one = button(row, "Update", v -> install(app.pkg));
                 one.setContentDescription("Update " + app.label);
-                one.setEnabled(idle);
+                one.setEnabled(idle && SuiteInstaller.included(this, release));
             }
         }
     }
@@ -244,15 +262,14 @@ public final class SuiteUpdatesActivity extends Activity {
                 } catch (PendingIntent.CanceledException ignored) {
                 }
             }
-            SuiteInstaller.retryMissingConfirmation(this);
+            SuiteInstaller.clearExpiredConfirmation(this);
             return;
         }
         if (SuiteInstaller.allowed(this)) {
-            SuiteInstaller.check(this, SuiteInstaller.Action.INSTALL, pkg);
+            SuiteInstaller.submit(this, displayed, pkg, foreground::get);
             return;
         }
         requestingPermission = true;
-        requestedPackage = pkg;
         try {
             startActivityForResult(
                     new Intent(
@@ -261,8 +278,7 @@ public final class SuiteUpdatesActivity extends Activity {
                     SOURCE_PERMISSION);
         } catch (RuntimeException unavailable) {
             requestingPermission = false;
-            SuiteInstaller.message(
-                    this, "In Android Settings, allow YHWH Cloud to install unknown apps.");
+            SuiteInstaller.notice(this, "Android cannot open installation settings for YHWH Cloud.");
         }
     }
 
@@ -331,13 +347,9 @@ public final class SuiteUpdatesActivity extends Activity {
             }
         } else if (request == SOURCE_PERMISSION) {
             requestingPermission = false;
-            if (SuiteInstaller.allowed(this))
-                SuiteInstaller.check(this, SuiteInstaller.Action.INSTALL, requestedPackage);
-            else
-                SuiteInstaller.message(
-                        this,
-                        "Android needs “Allow from this source” for YHWH Cloud to install"
-                                + " updates.");
+            SuiteInstaller.notice(this, SuiteInstaller.allowed(this)
+                    ? "Installation requests are enabled. Review the apps and tap Update to continue."
+                    : "Android did not grant permission. No installation was requested.");
         }
     }
 }

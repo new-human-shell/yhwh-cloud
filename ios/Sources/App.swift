@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 
 @main
 final class CloudApp: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
+    // A background launch can refresh the local box before a scene connects.
+    fileprivate lazy var editor = CloudEditor()
     private static let refreshID="com.thedynamiclinker.yhwh.cloud.refresh"
     static func schedule() {
         guard UserDefaults.standard.bool(forKey:"hasCloudConnections") else { return }
@@ -13,17 +14,41 @@ final class CloudApp: UIResponder, UIApplicationDelegate {
         request.earliestBeginDate=Date(timeIntervalSinceNow:30*60)
         try? BGTaskScheduler.shared.submit(request)
     }
-    func applicationDidEnterBackground(_ application:UIApplication) { Self.schedule() }
     func application(_ app: UIApplication,didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey:Any]? = nil) -> Bool {
         BGTaskScheduler.shared.register(forTaskWithIdentifier:Self.refreshID,using:.main) { [weak self] task in
             Self.schedule()
-            guard let editor=self?.window?.rootViewController as? CloudEditor else { task.setTaskCompleted(success:false);return }
+            guard let editor=self?.editor else { task.setTaskCompleted(success:false);return }
             editor.backgroundRefresh(task)
         }
-        let w=UIWindow(frame:UIScreen.main.bounds); window=w
-        w.rootViewController=CloudEditor(); w.makeKeyAndVisible();return true
+        return true
     }
-    func applicationWillResignActive(_ application: UIApplication) { (window?.rootViewController as? CloudEditor)?.flush() }
+}
+
+final class CloudSceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+               options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene,
+              let app = UIApplication.shared.delegate as? CloudApp else { return }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = app.editor
+        self.window = window
+        window.makeKeyAndVisible()
+    }
+
+    func sceneWillResignActive(_ scene: UIScene) {
+        (window?.rootViewController as? CloudEditor)?.flush()
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        CloudApp.schedule()
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        window?.rootViewController = nil
+        window = nil
+    }
 }
 
 final class CloudEditor: UIViewController, WKNavigationDelegate, WKScriptMessageHandlerWithReply, UIDocumentPickerDelegate {

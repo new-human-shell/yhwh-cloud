@@ -4,8 +4,11 @@ import WebKit
 
 final class EditorTests: XCTestCase {
     @MainActor func testFirstLaunchAndAgentShareTheRealWindow() async throws {
-        let delegate=try XCTUnwrap(UIApplication.shared.delegate as? CloudApp)
-        let root=try XCTUnwrap(delegate.window?.rootViewController as? CloudEditor)
+        let root = try XCTUnwrap(UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap { $0.windows }
+            .compactMap { $0.rootViewController as? CloudEditor }
+            .first)
         let editor=try XCTUnwrap(root.view.subviews.compactMap{$0 as? WKWebView}.first)
         func waitFor(_ script:String, in view:WKWebView) async throws -> Bool {
             for _ in 0..<300 {

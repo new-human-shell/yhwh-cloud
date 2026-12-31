@@ -3,9 +3,6 @@ SIGNER := $(SDK)/build-tools/36.0.0/apksigner
 KEYS ?= $(HOME)/.local/share/yhwh-cloud
 APK := build/yhwh-cloud.apk
 UNSIGNED := build/outputs/apk/release/yhwh-cloud-release-unsigned.apk
-PUBLISHER ?= ../../../thedynamiclinker/the-third-mountain/bin/publish-apk
-URL := https://thedynamiclinker.com/yhwh/android/yhwh-cloud.apk
-
 .PHONY: build check db key release publish
 build:
 	./gradlew assembleDebug
@@ -31,9 +28,9 @@ release:
 	"$(SIGNER)" sign --ks "$(KEYS)/release.p12" --ks-pass "file:$(KEYS)/password" --out "$(APK)" "$(UNSIGNED)"
 	"$(SIGNER)" verify --verbose "$(APK)"
 
-publish: release
-	"$(PUBLISHER)" --name yhwh-apk-cloud -- "$(APK)" "$(URL)"
-	curl -fsS --retry 4 --retry-all-errors "$(URL)" | cmp "$(APK)" -
+# The shared download signs the hosted preview, never the standalone build.
+publish:
+	gh workflow run update-apps.yml --repo thedynamiclinker/thedynamiclinker.com --ref master -f app="YHWH Cloud"
 
 .PHONY: device-check
 device-check:

@@ -54,13 +54,16 @@ For a scheduled sync test, reverse TCP port 4548 to a disposable host running a 
 
 ## Release
 
-Use `make key` once for a new distribution only. Keep both files in `~/.local/share/yhwh-cloud` private and back them up together. Pass `KEYS=/path/to/keys` to use another signing directory. Updates require the original key and a higher versionCode in build.gradle.
+Push Android or shared editor changes to `master`. Once Android preview passes,
+the site publisher signs the upgrade with the existing Cloudflare record and
+verifies both mirrors. To retry, open [Update apps](https://github.com/thedynamiclinker/thedynamiclinker.com/actions/workflows/update-apps.yml) on a phone or laptop,
+choose **Run workflow** on **master** and select **YHWH Cloud**. The optional
+`make publish` shortcut queues the same hosted job with GitHub CLI. It uses the
+completed build from GitHub and ignores local files.
 
-    make release
-    adb install -r build/yhwh-cloud.apk
-    make publish
-
-The last command publishes a separate APK Worker at /yhwh/android/yhwh-cloud.apk and compares its bytes with the local release. It needs a configured Wrangler account, curl and the [the-third-mountain publisher](https://github.com/thedynamiclinker/the-third-mountain/blob/master/bin/publish-apk). Pass `PUBLISHER=/path/to/bin/publish-apk` when building outside Root.
+For a separate standalone installation only, `make key` and `make release`
+manage an independent signing identity. Keep its files together for updates
+to that installation. The public download uses the hosted preview identity.
 
 ## Agent workshop
 

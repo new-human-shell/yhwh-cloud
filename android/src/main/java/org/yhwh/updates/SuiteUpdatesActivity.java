@@ -37,8 +37,8 @@ public final class SuiteUpdatesActivity extends Activity {
     private static WeakReference<SuiteUpdatesActivity> visible = new WeakReference<>(null);
     private LinearLayout rows;
     private Button update, check, folder, channel;
-    private Switch automatic;
-    private TextView status, source;
+    private Switch automatic, includeNew;
+    private TextView status, source, selectionSummary;
     private ProgressBar progress;
     private AtomicBoolean foreground;
     private SuiteCatalog.Report displayed;
@@ -117,16 +117,29 @@ public final class SuiteUpdatesActivity extends Activity {
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
         column.addView(progress);
+        includeNew = new Switch(this);
+        includeNew.setText("Include new apps");
+        includeNew.setMinHeight(dp(48));
+        includeNew.setOnCheckedChangeListener((v, enabled) -> {
+            if (rendering) return;
+            SuiteInstaller.setIncludeNewApps(this, enabled);
+            render();
+        });
+        column.addView(includeNew);
+        label(column, "Selects missing apps now and on future checks. Uncheck any to skip them.", 14);
+        selectionSummary = label(column, "", 16);
+        selectionSummary.setPadding(0, dp(10), 0, dp(4));
         LinearLayout actions = new LinearLayout(this);
         column.addView(actions);
         update = button(actions, "Update All", v -> install(null));
+        update.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         check =
                 button(
                         actions,
                         "Check again",
                         v -> SuiteInstaller.check(this));
 
-        label(column, "Uncheck apps to skip them. Android will ask you to approve installation.", 14);
+        label(column, "Android will ask you to approve installation.", 14);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         column.addView(rows);
@@ -188,28 +201,37 @@ public final class SuiteUpdatesActivity extends Activity {
         }
     }
 
-    private CheckBox selection(SuiteCatalog.Release release, boolean enabled) {
+    private CheckBox selection(SuiteCatalog.Report report, SuiteCatalog.Release release, boolean enabled) {
         CheckBox box = new CheckBox(this);
         box.setContentDescription("Include " + release.app.label + " " + release.name);
-        box.setChecked(SuiteInstaller.included(this, release));
+        box.setChecked(SuiteInstaller.included(this, report, release));
         box.setEnabled(enabled);
         box.setOnCheckedChangeListener((v, included) -> {
-            SuiteInstaller.include(this, release, included);
+            SuiteInstaller.include(this, report, release, included);
             render();
         });
         return box;
     }
 
     private void updateButton(boolean waiting, boolean idle) {
-        int total = displayed == null ? 0 : displayed.available.size();
-        int count = 0;
+        int totalUpdates = 0, updates = 0, installs = 0;
         if (displayed != null) {
-            for (SuiteCatalog.Release release : displayed.available)
-                if (SuiteInstaller.included(this, release)) count++;
+            for (SuiteCatalog.Release release : displayed.available) {
+                boolean fresh = displayed.isNew(release);
+                if (!fresh) totalUpdates++;
+                if (!SuiteInstaller.included(this, displayed, release)) continue;
+                if (fresh) installs++;
+                else updates++;
+            }
         }
-        String label = count == total ? "Update All" : "Update selected";
-        if (Build.VERSION.SDK_INT < 29 && count > 1) label = "Update first selected app";
-        update.setText(waiting ? "Finish update" : label);
+        int count = updates + installs;
+        selectionSummary.setVisibility(count > 0 && idle ? View.VISIBLE : View.GONE);
+        selectionSummary.setText(updates + (updates == 1 ? " update" : " updates")
+                + " · " + installs + (installs == 1 ? " new app selected" : " new apps selected"));
+        String label = updates == totalUpdates ? "Update All" : "Update selected";
+        if (installs > 0) label = updates > 0 ? "Update & install" : "Install selected";
+        if (Build.VERSION.SDK_INT < 29 && count > 1) label = "Install first selected app";
+        update.setText(waiting ? "Finish install" : label);
         update.setEnabled(waiting || (idle && count > 0));
     }
 
@@ -237,9 +259,12 @@ public final class SuiteUpdatesActivity extends Activity {
         channel.setVisibility(tree == null ? View.GONE : View.VISIBLE);
         rendering = true;
         automatic.setChecked(SuiteUpdateJob.enabled(this));
+        includeNew.setChecked(SuiteInstaller.includeNewApps(this));
+        includeNew.setEnabled(idle);
         rendering = false;
         rows.removeAllViews();
-        for (SuiteCatalog.App app : SuiteCatalog.APPS) {
+        if (report == null) return;
+        for (SuiteCatalog.App app : report.apps.values()) {
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(10), 0, dp(4));
@@ -248,23 +273,20 @@ public final class SuiteUpdatesActivity extends Activity {
             info.setOrientation(LinearLayout.VERTICAL);
             row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
             label(info, app.label, 17);
-            String installed = report == null ? "…" : report.installed.get(app.pkg);
-            SuiteCatalog.Release release = report == null ? null : report.latest.get(app.pkg);
-            String latest =
-                    release == null
-                            ? (report == null ? "…" : "—")
-                            : SuiteCatalog.versionLabel(release.name, release.version);
-            label(
-                    info,
-                    "Installed " + (installed == null ? "—" : installed) + "   Available " + latest,
-                    14);
-            if (report == null) continue;
+            String installed = report.installed.get(app.pkg);
+            SuiteCatalog.Release release = report.latest.get(app.pkg);
+            String latest = release == null ? "—" : SuiteCatalog.versionLabel(release.name, release.version);
+            label(info, (installed == null ? "Not installed" : "Installed " + installed)
+                    + "   Available " + latest, 14);
             if (report.blocked.contains(app.pkg)) label(info, "Different signing certificate", 14);
+            if (report.incompatible.contains(app.pkg)) label(info, "Not compatible with this device", 14);
             if (report.available.contains(release)) {
-                row.addView(selection(release, idle), 0);
-                Button one = button(row, "Update", v -> install(app.pkg));
-                one.setContentDescription("Update " + app.label);
-                one.setEnabled(idle && SuiteInstaller.included(this, release));
+                row.addView(selection(report, release, idle), 0);
+                boolean fresh = report.isNew(release);
+                String action = fresh ? "Install" : "Update";
+                Button one = button(row, action, v -> install(app.pkg));
+                one.setContentDescription(action + " " + app.label);
+                one.setEnabled(idle && (fresh || SuiteInstaller.included(this, report, release)));
             }
         }
     }
@@ -365,7 +387,7 @@ public final class SuiteUpdatesActivity extends Activity {
         } else if (request == SOURCE_PERMISSION) {
             requestingPermission = false;
             SuiteInstaller.notice(this, SuiteInstaller.allowed(this)
-                    ? "Installation requests are enabled. Review the apps and tap Update to continue."
+                    ? "Installation requests are enabled. Review the apps and try again."
                     : "Android did not grant permission. No installation was requested.");
         }
     }

@@ -15,11 +15,11 @@ Choose **Remove** and confirm **Disconnect** to forget a sign-in while keeping
 both copies and any pending local edits. The editor uses Inter by default and
 shows horizontal rules as you edit. Turn spellcheck on in Editor settings.
 
-## Update the installed LD apps
+## Update and install LD apps
 
 1. Open **YHWH Cloud → Settings → Update All**. If your copy predates that button, open the [Android download page](https://ld0.org/yhwh/android/mobile/), tap **Set up updates**, and install Cloud over your existing copy.
-2. Turn on **Automatically check and download** once. Cloud checks about twice a day and downloads available updates on an unmetered connection.
-3. To install, tap **Update All**. The first time, if Android asks, turn on **Allow from this source** for Cloud and go back. Approve the **Update** prompts Android shows.
+2. Tap **Install** beside a missing app or turn on **Include new apps** to select all compatible apps, including future additions. Uncheck any you want to skip. **Automatically check and download** checks about twice a day and downloads selected apps over an unmetered connection.
+3. Review your selection and tap **Update All**, **Install selected** or **Update & install**. The first time, if Android asks, turn on **Allow from this source** for Cloud and go back. Confirm installation in Android.
 
 **Open installed updater** on the download page takes you straight to the update list. Cloud includes itself when a newer release is available.
 

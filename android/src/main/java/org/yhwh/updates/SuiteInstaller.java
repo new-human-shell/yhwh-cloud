@@ -11,6 +11,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageInstaller.Session;
 import android.content.pm.PackageInstaller.SessionParams;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -76,12 +77,30 @@ final class SuiteInstaller {
         return lastReport;
     }
 
-    static boolean included(Context c, SuiteCatalog.Release release) {
+    static boolean includeNewApps(Context c) {
+        return prefs(c).getBoolean("includeNewApps", false);
+    }
+
+    static void setIncludeNewApps(Context c, boolean enabled) {
+        SharedPreferences.Editor edit = prefs(c).edit().putBoolean("includeNewApps", enabled);
+        // A bulk choice resets individual choices for new apps only.
+        for (String key : prefs(c).getAll().keySet())
+            if (key.startsWith("new-app-")) edit.remove(key);
+        edit.apply();
+    }
+
+    static boolean included(Context c, SuiteCatalog.Report report, SuiteCatalog.Release release) {
+        if (report.isNew(release))
+            return prefs(c).getBoolean("new-app-" + release.app.pkg, includeNewApps(c));
         return !release.hash.equals(prefs(c).getString("skip-" + release.app.pkg, null));
     }
 
-    static void include(Context c, SuiteCatalog.Release release, boolean selected) {
-        prefs(c).edit().putString("skip-" + release.app.pkg, selected ? null : release.hash).apply();
+    static void include(Context c, SuiteCatalog.Report report, SuiteCatalog.Release release,
+                        boolean selected) {
+        if (report.isNew(release))
+            prefs(c).edit().putBoolean("new-app-" + release.app.pkg, selected).apply();
+        else
+            prefs(c).edit().putString("skip-" + release.app.pkg, selected ? null : release.hash).apply();
     }
 
     static void notice(Context c, String text) {
@@ -129,13 +148,13 @@ final class SuiteInstaller {
                 if (download) {
                     for (SuiteCatalog.Release release : report.available) {
                         if (!current.get()) return;
-                        if (!included(app, release)) continue;
+                        if (!included(app, report, release)) continue;
                         message(app, "Downloading " + release.app.label + "…");
                         SuiteCatalog.prepare(app, release);
                         downloaded = true;
                     }
                 }
-                message(app, downloaded ? "Updates downloaded. Review and approve them here." : report.summary());
+                message(app, downloaded ? "Downloads ready. Review the apps before installing." : report.summary());
             } catch (Exception e) {
                 if (!current.get()) return;
                 message(app, "Could not check or download updates. " + explain(e));
@@ -157,7 +176,8 @@ final class SuiteInstaller {
         Context app = screen.getApplicationContext();
         List<SuiteCatalog.Release> selected = new ArrayList<>();
         for (SuiteCatalog.Release r : report.available) {
-            if (included(app, r) && (onlyPackage == null || onlyPackage.equals(r.app.pkg)))
+            // An individual Install button works independently of the batch selection.
+            if (onlyPackage == null ? included(app, report, r) : onlyPackage.equals(r.app.pkg))
                 selected.add(r);
         }
         notice(app, null);
@@ -169,7 +189,7 @@ final class SuiteInstaller {
                     notice(app, "Review the available updates and select the apps to install.");
                     return;
                 }
-                install(app, selected, foreground);
+                install(app, report, selected, foreground);
             } catch (Exception e) {
                 notice(app, "Update stopped. " + explain(e) + " Review your selection before trying again.");
                 message(app, report.summary());
@@ -202,7 +222,7 @@ final class SuiteInstaller {
         } catch (Exception e) {
             complete = false;
         }
-        finish(c, complete, complete ? "Updates installed." : "Update interrupted. Check again.");
+        finish(c, complete, complete ? "Installation complete." : "Installation interrupted. Check again.");
         return false;
     }
 
@@ -234,7 +254,8 @@ final class SuiteInstaller {
         return id;
     }
 
-    private static void install(Context c, List<SuiteCatalog.Release> available, Active active)
+    private static void install(Context c, SuiteCatalog.Report report,
+                                List<SuiteCatalog.Release> available, Active active)
             throws Exception {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         List<Integer> ids = new ArrayList<>(), children = new ArrayList<>();
@@ -281,13 +302,16 @@ final class SuiteInstaller {
                 // The installed set may change while staging the rest of the group.
                 for (SuiteCatalog.Release release : available) {
                     if (!expected.has(release.app.pkg)) continue;
-                    PackageInfo current =
-                            c.getPackageManager()
-                                    .getPackageInfo(release.app.pkg, SuiteCatalog.signatureFlags());
-                    if (!SuiteCatalog.signedBy(current, release.app.certificate)
-                            || SuiteCatalog.version(current) >= release.version)
-                        throw new IOException(
-                                release.app.label + " changed while staging. Check again.");
+                    try {
+                        PackageInfo current = c.getPackageManager()
+                                .getPackageInfo(release.app.pkg, SuiteCatalog.signatureFlags());
+                        if (!report.isNew(release)
+                                && SuiteCatalog.signedBy(current, release.app.certificate)
+                                && SuiteCatalog.version(current) < release.version) continue;
+                    } catch (PackageManager.NameNotFoundException absent) {
+                        if (report.isNew(release)) continue;
+                    }
+                    throw new IOException(release.app.label + " changed while staging. Check again.");
                 }
                 Set<String> members = new HashSet<>();
                 for (int child : children) members.add(Integer.toString(child));
@@ -302,7 +326,7 @@ final class SuiteInstaller {
                                 "message",
                                 "Requesting approval for "
                                         + children.size()
-                                        + " update"
+                                        + " app"
                                         + (children.size() == 1 ? "" : "s")
                                         + "…")
                         .commit())
@@ -367,7 +391,7 @@ final class SuiteInstaller {
         boolean more = success && prefs(c).getBoolean("remaining", false);
         clear(c);
         if (success) lastReport = null;
-        notice(c, more ? "Updated one app. Select the next app to continue." : message);
+        notice(c, more ? "Installed one app. Select the next app to continue." : message);
         message(c, "");
         if (success) MAIN.post(() -> whenIdle(c.getApplicationContext()));
     }
@@ -435,7 +459,7 @@ final class SuiteInstaller {
                     .putInt("approvalSession", callbackId)
                     .remove("deliveredApproval")
                     .commit();
-            message(c, "Android needs approval to finish these updates.");
+            message(c, "Android needs approval to finish installation.");
             if (SuiteUpdatesActivity.presentConfirmation(confirm)) return;
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             Notification.Builder b;
@@ -446,8 +470,8 @@ final class SuiteInstaller {
                 b = new Notification.Builder(c, CHANNEL);
             } else b = new Notification.Builder(c);
             b.setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("Finish app updates")
-                    .setContentText("Tap to review Android’s update request.")
+                    .setContentTitle("Finish installation")
+                    .setContentText("Tap to review Android’s installation request.")
                     .setContentIntent(tap)
                     .setAutoCancel(true);
             try {
@@ -460,13 +484,13 @@ final class SuiteInstaller {
         boolean ok = status == PackageInstaller.STATUS_SUCCESS;
         String error = callback.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
         if (status == PackageInstaller.STATUS_FAILURE_ABORTED)
-            error = "Update cancelled. Nothing will retry automatically.";
+            error = "Installation cancelled. Nothing will retry automatically.";
         else if (status == PackageInstaller.STATUS_FAILURE_BLOCKED)
-            error = "Android blocked the update. Keep device protection on."
+            error = "Android blocked installation. Keep device protection on."
                     + (error == null || error.isEmpty() ? "" : " " + error);
         if (!ok)
-            error = (error == null ? "Android could not install the update." : error)
-                    + " Uncheck any app you want to skip, then submit the remaining updates.";
-        finish(c, ok, ok ? "Updates installed." : error);
+            error = (error == null ? "Android could not finish installation." : error)
+                    + " Uncheck any app you want to skip, then try again.";
+        finish(c, ok, ok ? "Installation complete." : error);
     }
 }

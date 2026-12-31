@@ -11,8 +11,8 @@ android {
         applicationId 'com.thedynamiclinker.yhwh.cloud'
         minSdk 26
         targetSdk 36
-        versionCode 121
-        versionName '2.6.8'
+        versionCode 122
+        versionName '2.6.9'
         testInstrumentationRunner "com.thedynamiclinker.yhwh.cloud.BridgeTest"
     }
 
@@ -47,6 +47,7 @@ tasks.named('preBuild').configure { dependsOn 'copyWadi' }
 dependencies {
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250107'
 }
 
 def localUi = file('../dist/box')

@@ -38,6 +38,8 @@
         <package android:name="org.ld0.dos"/>
         <package android:name="com.thedynamiclinker.yhwh.tenistime.preview"/>
         <package android:name="org.ld0.yhwh.helth"/>
+        <package android:name="org.rootenterprise.ytdl"/>
+        <package android:name="org.ld0.wobot"/>
     </queries>
         <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BODY_SENSORS" />

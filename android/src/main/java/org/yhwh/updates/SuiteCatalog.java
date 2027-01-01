@@ -139,7 +139,17 @@ final class SuiteCatalog {
                 "org.ld0.wobot",
                 "Wobot",
                 "wobot.apk",
-                "d5f73f8508b042007fb47d5a365c29b6238d7eb0858c9df10cdbfb22bd82f220")
+                "d5f73f8508b042007fb47d5a365c29b6238d7eb0858c9df10cdbfb22bd82f220"),
+        new App(
+                "org.ld0.abchouse",
+                "ABC House",
+                "abc-house.apk",
+                "aa6fbc15335605cea56312899fb9e4eaa1e50ab2741f06d69715ccff044499c8"),
+        new App(
+                "org.rootenterprise.btshouse.offline",
+                "BTS House",
+                "bts-house.apk",
+                "c319c3c9bffa8814620406a02d516d5e8ad9726391cacd156d31dd941d6da1c3")
     };
 
     static final class Release {
@@ -232,7 +242,8 @@ final class SuiteCatalog {
                     || !hash.matches("[0-9a-f]{64}")
                     || code < 1
                     || name.isEmpty()
-                    || name.length() > 80)
+                    || name.length() > 80
+                    || name.matches("(?s).*[\\p{Cc}\\p{Cf}].*"))
                 throw new IOException("Invalid release metadata for " + app.label + ".");
             releases.add(new Release(app, code, name, hash, row.optInt("minSdk", 1), row.optJSONArray("abis")));
         }
@@ -419,22 +430,25 @@ final class SuiteCatalog {
         return false;
     }
 
-    static File prepare(Context context, Release r) throws Exception {
+    static File prepare(Context context, Release r, SuiteInstaller.Active active) throws Exception {
+        requireActive(active);
         File dest = cache(context, r.app);
-        if (!matches(dest, r.hash)) {
+        if (!matches(dest, r.hash, active)) {
             if (SuiteInstaller.prefs(context).contains(FOLDER))
                 throw new IOException("The folder changed. Check again.");
+            requireActive(active);
             File temp = new File(context.getCacheDir(), "suite-download.apk");
             HttpsURLConnection connection = connect(BASE + r.app.filename);
             MessageDigest sha = digest();
             try {
                 try (InputStream in = connection.getInputStream();
                         OutputStream out = new FileOutputStream(temp)) {
-                    copy(in, out, sha, APK_LIMIT);
+                    copy(in, out, sha, APK_LIMIT, active);
                 }
                 if (!r.hash.equals(hex(sha.digest())))
                     throw new IOException(r.app.label + " changed during download. Check again.");
                 verifyArchive(context, r, temp);
+                requireActive(active);
                 replaceCache(temp, dest);
             } finally {
                 connection.disconnect();
@@ -446,11 +460,11 @@ final class SuiteCatalog {
         return dest;
     }
 
-    private static boolean matches(File file, String expected) throws IOException {
+    private static boolean matches(File file, String expected, SuiteInstaller.Active active) throws IOException {
         if (!file.isFile()) return false;
         MessageDigest sha = digest();
         try (FileInputStream in = new FileInputStream(file)) {
-            copy(in, null, sha, APK_LIMIT);
+            copy(in, null, sha, APK_LIMIT, active);
         }
         return expected.equals(hex(sha.digest()));
     }
@@ -469,10 +483,31 @@ final class SuiteCatalog {
 
     static void copy(InputStream in, OutputStream out, MessageDigest sha, long limit)
             throws IOException {
+        copy(in, out, sha, limit, () -> true);
+    }
+
+    private static void requireActive(SuiteInstaller.Active active) throws IOException {
+        if (!active.get()) throw new InterruptedIOException("The update screen closed.");
+    }
+
+    // Verify the exact bytes sent to Android, including APKs from the local folder or cache.
+    static void stage(InputStream in, OutputStream out, Release release, SuiteInstaller.Active active)
+            throws IOException {
+        MessageDigest sha = digest();
+        copy(in, out, sha, APK_LIMIT, active);
+        if (!release.hash.equals(hex(sha.digest())))
+            throw new IOException(release.app.label + " changed while preparing the install.");
+    }
+
+    private static void copy(InputStream in, OutputStream out, MessageDigest sha, long limit,
+                             SuiteInstaller.Active active) throws IOException {
         byte[] buffer = new byte[65536];
         long size = 0;
-        int n;
-        while ((n = in.read(buffer)) != -1) {
+        while (true) {
+            requireActive(active);
+            int n = in.read(buffer);
+            requireActive(active);
+            if (n == -1) return;
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
             size += n;
             if (size > limit) throw new IOException("Download exceeded the size limit.");

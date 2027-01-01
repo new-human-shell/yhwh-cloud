@@ -40,6 +40,8 @@
         <package android:name="org.ld0.yhwh.helth"/>
         <package android:name="org.rootenterprise.ytdl"/>
         <package android:name="org.ld0.wobot"/>
+        <package android:name="org.ld0.abchouse"/>
+        <package android:name="org.rootenterprise.btshouse.offline"/>
     </queries>
         <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BODY_SENSORS" />
@@ -59,10 +61,6 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
-    <uses-permission android:name="android.permission.CALL_PHONE" />
-    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
-    <uses-permission android:name="android.permission.USE_SIP" />
-    <uses-permission android:name="android.permission.ACCEPT_HANDOVER" />
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />

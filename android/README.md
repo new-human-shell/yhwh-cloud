@@ -18,8 +18,10 @@ shows horizontal rules as you edit. Turn spellcheck on in Editor settings.
 ## Update and install LD apps
 
 1. Open **YHWH Cloud → Settings → Update All**. If your copy predates that button, open the [Android download page](https://ld0.org/yhwh/android/mobile/), tap **Set up updates**, and install Cloud over your existing copy.
-2. Tap **Install** beside a missing app or turn on **Include new apps** to select all compatible apps, including future additions. Uncheck any you want to skip. **Automatically check and download** checks about twice a day and downloads selected apps over an unmetered connection.
-3. Review your selection and tap **Update All**, **Install selected** or **Update & install**. The first time, if Android asks, turn on **Allow from this source** for Cloud and go back. Confirm installation in Android.
+2. **Update All** selects updates for installed apps, including Cloud. Uncheck any to skip them. Tap **Install** beside a missing app or use **Include new apps** for the current list. New app selections expire when you close this screen or the selected APK changes.
+3. Tap **Update All**, **Install selected** or **Update & install**. If Android asks for source permission, review it, return to the list and tap again. Keep the screen open while Cloud downloads and verifies the selected files. Confirm the installation in Android.
+
+**Check for updates automatically** checks the LD0 catalog about twice a day on unmetered connections. It never downloads APKs. A previously enabled automatic download preference now enables checks only. Local folders are checked when you open the updater or choose **Check again**.
 
 **Open installed updater** on the download page takes you straight to the update list. Cloud includes itself when a newer release is available.
 

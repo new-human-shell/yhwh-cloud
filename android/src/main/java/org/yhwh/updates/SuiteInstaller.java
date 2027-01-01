@@ -42,7 +42,6 @@ final class SuiteInstaller {
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final AtomicBoolean busy = new AtomicBoolean();
-    static final long MAX_APK = 256L * 1024 * 1024;
 
     interface Completion {
         void finish();
@@ -77,30 +76,8 @@ final class SuiteInstaller {
         return lastReport;
     }
 
-    static boolean includeNewApps(Context c) {
-        return prefs(c).getBoolean("includeNewApps", false);
-    }
-
-    static void setIncludeNewApps(Context c, boolean enabled) {
-        SharedPreferences.Editor edit = prefs(c).edit().putBoolean("includeNewApps", enabled);
-        // A bulk choice resets individual choices for new apps only.
-        for (String key : prefs(c).getAll().keySet())
-            if (key.startsWith("new-app-")) edit.remove(key);
-        edit.apply();
-    }
-
-    static boolean included(Context c, SuiteCatalog.Report report, SuiteCatalog.Release release) {
-        if (report.isNew(release))
-            return prefs(c).getBoolean("new-app-" + release.app.pkg, includeNewApps(c));
+    static boolean includeUpdate(Context c, SuiteCatalog.Release release) {
         return !release.hash.equals(prefs(c).getString("skip-" + release.app.pkg, null));
-    }
-
-    static void include(Context c, SuiteCatalog.Report report, SuiteCatalog.Release release,
-                        boolean selected) {
-        if (report.isNew(release))
-            prefs(c).edit().putBoolean("new-app-" + release.app.pkg, selected).apply();
-        else
-            prefs(c).edit().putString("skip-" + release.app.pkg, selected ? null : release.hash).apply();
     }
 
     static void notice(Context c, String text) {
@@ -114,6 +91,7 @@ final class SuiteInstaller {
     }
 
     private static void whenIdle(Context c) {
+        if (!SuiteUpdatesActivity.isVisible()) return;
         if (working()) MAIN.postDelayed(() -> whenIdle(c), 250);
         else check(c);
     }
@@ -122,43 +100,42 @@ final class SuiteInstaller {
         refresh(c, false, () -> true, null);
     }
 
-    static void download(Context c, Active active, Completion done) {
+    static void checkScheduled(Context c, Active active, Completion done) {
         refresh(c, true, active, done);
     }
 
-    private static void refresh(Context c, boolean download, Active active, Completion done) {
+    private static void refresh(Context c, boolean scheduled, Active active, Completion done) {
         Context app = c.getApplicationContext();
         if (!busy.compareAndSet(false, true)) {
             if (done != null) MAIN.post(done::finish);
             return;
         }
         String source = prefs(app).getString(SuiteCatalog.FOLDER, null);
+        // A scheduled check may read LD0 metadata only. Folder scans read APK files.
+        if (scheduled && (source != null || prefs(app).contains("session"))) {
+            busy.set(false);
+            MAIN.post(done::finish);
+            return;
+        }
         Active current = () -> active.get()
                 && java.util.Objects.equals(source, prefs(app).getString(SuiteCatalog.FOLDER, null));
         MAIN.post(SuiteUpdatesActivity::changed);
         IO.execute(() -> {
             try {
-                if (reconcile(app)) return;
-                cleanupUncommitted(app);
+                if (!current.get()) return;
+                if (!scheduled) {
+                    if (reconcile(app)) return;
+                    cleanupUncommitted(app);
+                }
                 message(app, "Checking for updates…");
                 SuiteCatalog.Report report = SuiteCatalog.check(app, source);
                 if (!current.get()) return;
                 lastReport = report;
-                boolean downloaded = false;
-                if (download) {
-                    for (SuiteCatalog.Release release : report.available) {
-                        if (!current.get()) return;
-                        if (!included(app, report, release)) continue;
-                        message(app, "Downloading " + release.app.label + "…");
-                        SuiteCatalog.prepare(app, release);
-                        downloaded = true;
-                    }
-                }
-                message(app, downloaded ? "Downloads ready. Review the apps before installing." : report.summary());
+                message(app, report.summary());
             } catch (Exception e) {
                 if (!current.get()) return;
-                message(app, "Could not check or download updates. " + explain(e));
-                Log.w("YhwhSuiteUpdates", "Update check or download failed", e);
+                message(app, "Could not check for updates. " + explain(e));
+                Log.w("YhwhSuiteUpdates", "Update check failed", e);
             } finally {
                 busy.set(false);
                 MAIN.post(() -> {
@@ -171,15 +148,11 @@ final class SuiteInstaller {
 
     // Only the visible review screen can request installation. Use exactly the versions it showed.
     static void submit(SuiteUpdatesActivity screen, SuiteCatalog.Report report,
-                       String onlyPackage, Active foreground) {
+                       SuiteSelection selection, String onlyPackage, Active foreground) {
         if (!foreground.get() || report == null || !busy.compareAndSet(false, true)) return;
         Context app = screen.getApplicationContext();
-        List<SuiteCatalog.Release> selected = new ArrayList<>();
-        for (SuiteCatalog.Release r : report.available) {
-            // An individual Install button works independently of the batch selection.
-            if (onlyPackage == null ? included(app, report, r) : onlyPackage.equals(r.app.pkg))
-                selected.add(r);
-        }
+        List<SuiteCatalog.Release> selected = selection.batch(report, onlyPackage,
+                r -> includeUpdate(app, r));
         notice(app, null);
         IO.execute(() -> {
             try {
@@ -231,11 +204,19 @@ final class SuiteInstaller {
         return text == null || text.trim().isEmpty() ? e.getClass().getSimpleName() : text;
     }
 
-    private static SessionParams params(String pkg, long size, boolean parent) {
+    private static SessionParams params(SuiteCatalog.Release release, long size, boolean local) {
         // Each release replaces the complete base APK with a new version.
         SessionParams p = new SessionParams(SessionParams.MODE_FULL_INSTALL);
-        if (parent && Build.VERSION.SDK_INT >= 29) p.setMultiPackage();
-        if (pkg != null) p.setAppPackageName(pkg);
+        if (release == null) {
+            if (Build.VERSION.SDK_INT >= 29) p.setMultiPackage();
+        } else {
+            p.setAppPackageName(release.app.pkg);
+            if (!local)
+                p.setOriginatingUri(android.net.Uri.parse(SuiteCatalog.BASE + release.app.filename));
+        }
+        if (Build.VERSION.SDK_INT >= 33)
+            p.setPackageSource(local ? PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE
+                    : PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE);
         if (size > 0) p.setSize(size);
         if (Build.VERSION.SDK_INT >= 31)
             p.setRequireUserAction(SessionParams.USER_ACTION_REQUIRED);
@@ -260,6 +241,7 @@ final class SuiteInstaller {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         List<Integer> ids = new ArrayList<>(), children = new ArrayList<>();
         JSONObject expected = new JSONObject();
+        boolean local = prefs(c).contains(SuiteCatalog.FOLDER);
         int root = -1;
         boolean committed = false;
         try {
@@ -267,13 +249,13 @@ final class SuiteInstaller {
                 if (!active.get()) throw new IOException("The update screen closed.");
                 if (Build.VERSION.SDK_INT < 29 && !children.isEmpty()) break;
                 message(c, "Preparing " + r.app.label + " " + r.name + "…");
-                File apk = SuiteCatalog.prepare(c, r);
+                File apk = SuiteCatalog.prepare(c, r, active);
                 if (!active.get()) throw new IOException("The update screen closed.");
-                int id = create(c, pi, params(r.app.pkg, apk.length(), false), ids);
+                int id = create(c, pi, params(r, apk.length(), local), ids);
                 try (Session child = pi.openSession(id);
                         FileInputStream input = new FileInputStream(apk);
                         OutputStream output = child.openWrite("base.apk", 0, apk.length())) {
-                    SuiteCatalog.copy(input, output, null, MAX_APK);
+                    SuiteCatalog.stage(input, output, r, active);
                     child.fsync(output);
                 }
                 children.add(id);
@@ -286,7 +268,7 @@ final class SuiteInstaller {
             }
             root = children.get(0);
             if (Build.VERSION.SDK_INT >= 29 && children.size() > 1) {
-                root = create(c, pi, params(null, 0, true), ids);
+                root = create(c, pi, params(null, 0, local), ids);
                 try (Session parent = pi.openSession(root)) {
                     for (int child : children) parent.addChildSessionId(child);
                 }

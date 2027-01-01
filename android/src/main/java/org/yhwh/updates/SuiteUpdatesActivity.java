@@ -42,6 +42,7 @@ public final class SuiteUpdatesActivity extends Activity {
     private ProgressBar progress;
     private AtomicBoolean foreground;
     private SuiteCatalog.Report displayed;
+    private final SuiteSelection selection = new SuiteSelection();
 
     private boolean requestingPermission, rendering;
 
@@ -122,11 +123,11 @@ public final class SuiteUpdatesActivity extends Activity {
         includeNew.setMinHeight(dp(48));
         includeNew.setOnCheckedChangeListener((v, enabled) -> {
             if (rendering) return;
-            SuiteInstaller.setIncludeNewApps(this, enabled);
+            if (displayed != null) selection.selectNew(displayed, enabled);
             render();
         });
         column.addView(includeNew);
-        label(column, "Selects missing apps now and on future checks. Uncheck any to skip them.", 14);
+        label(column, "Selects missing apps in this list for this visit only.", 14);
         selectionSummary = label(column, "", 16);
         selectionSummary.setPadding(0, dp(10), 0, dp(4));
         LinearLayout actions = new LinearLayout(this);
@@ -139,7 +140,7 @@ public final class SuiteUpdatesActivity extends Activity {
                         "Check again",
                         v -> SuiteInstaller.check(this));
 
-        label(column, "Android will ask you to approve installation.", 14);
+        label(column, "Tap an update or install button to download the selected apps. Keep this screen open until Android asks for approval.", 14);
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
         column.addView(rows);
@@ -149,7 +150,6 @@ public final class SuiteUpdatesActivity extends Activity {
         channel = button(column, "Use LD0 releases", v -> selectSource(null));
 
         automatic = new Switch(this);
-        automatic.setText("Automatically check and download");
         automatic.setPadding(0, dp(12), 0, dp(8));
         automatic.setOnCheckedChangeListener(
                 (v, enabled) -> {
@@ -159,7 +159,7 @@ public final class SuiteUpdatesActivity extends Activity {
                     }
                 });
         column.addView(automatic);
-        label(column, "Checks twice a day. LD0 downloads use an unmetered connection. Automatic downloads never install apps.", 14);
+        label(column, "Checks the LD0 list twice a day on unmetered connections. No automatic APK downloads.", 14);
         setContentView(screen);
     }
 
@@ -185,6 +185,11 @@ public final class SuiteUpdatesActivity extends Activity {
         super.onPause();
     }
 
+    static boolean isVisible() {
+        SuiteUpdatesActivity activity = visible.get();
+        return activity != null && !activity.isFinishing();
+    }
+
     static void changed() {
         SuiteUpdatesActivity activity = visible.get();
         if (activity != null) activity.render();
@@ -201,29 +206,41 @@ public final class SuiteUpdatesActivity extends Activity {
         }
     }
 
-    private CheckBox selection(SuiteCatalog.Report report, SuiteCatalog.Release release, boolean enabled) {
+    private boolean included(SuiteCatalog.Report report, SuiteCatalog.Release release) {
+        if (report.isNew(release)) return selection.has(release);
+        return SuiteInstaller.includeUpdate(this, release);
+    }
+
+    private CheckBox checkbox(SuiteCatalog.Report report, SuiteCatalog.Release release, boolean enabled) {
         CheckBox box = new CheckBox(this);
         box.setContentDescription("Include " + release.app.label + " " + release.name);
-        box.setChecked(SuiteInstaller.included(this, report, release));
+        box.setChecked(included(report, release));
         box.setEnabled(enabled);
         box.setOnCheckedChangeListener((v, included) -> {
-            SuiteInstaller.include(this, report, release, included);
+            if (report.isNew(release)) selection.include(release, included);
+            else SuiteInstaller.prefs(this).edit().putString("skip-" + release.app.pkg,
+                    included ? null : release.hash).apply();
             render();
         });
         return box;
     }
 
     private void updateButton(boolean waiting, boolean idle) {
-        int totalUpdates = 0, updates = 0, installs = 0;
+        int totalUpdates = 0, totalNew = 0, updates = 0, installs = 0;
         if (displayed != null) {
             for (SuiteCatalog.Release release : displayed.available) {
                 boolean fresh = displayed.isNew(release);
-                if (!fresh) totalUpdates++;
-                if (!SuiteInstaller.included(this, displayed, release)) continue;
+                if (fresh) totalNew++;
+                else totalUpdates++;
+                if (!included(displayed, release)) continue;
                 if (fresh) installs++;
                 else updates++;
             }
         }
+        rendering = true;
+        includeNew.setChecked(totalNew > 0 && installs == totalNew);
+        includeNew.setEnabled(idle && totalNew > 0);
+        rendering = false;
         int count = updates + installs;
         selectionSummary.setVisibility(count > 0 && idle ? View.VISIBLE : View.GONE);
         selectionSummary.setText(updates + (updates == 1 ? " update" : " updates")
@@ -258,9 +275,9 @@ public final class SuiteUpdatesActivity extends Activity {
                         : "Folder · " + DocumentsContract.getTreeDocumentId(Uri.parse(tree)));
         channel.setVisibility(tree == null ? View.GONE : View.VISIBLE);
         rendering = true;
-        automatic.setChecked(SuiteUpdateJob.enabled(this));
-        includeNew.setChecked(SuiteInstaller.includeNewApps(this));
-        includeNew.setEnabled(idle);
+        automatic.setChecked(tree == null && SuiteUpdateJob.enabled(this));
+        automatic.setEnabled(tree == null);
+        automatic.setText(tree == null ? "Check for updates automatically" : "Local folders are checked on screen only");
         rendering = false;
         rows.removeAllViews();
         if (report == null) return;
@@ -281,12 +298,12 @@ public final class SuiteUpdatesActivity extends Activity {
             if (report.blocked.contains(app.pkg)) label(info, "Different signing certificate", 14);
             if (report.incompatible.contains(app.pkg)) label(info, "Not compatible with this device", 14);
             if (report.available.contains(release)) {
-                row.addView(selection(report, release, idle), 0);
+                row.addView(checkbox(report, release, idle), 0);
                 boolean fresh = report.isNew(release);
                 String action = fresh ? "Install" : "Update";
                 Button one = button(row, action, v -> install(app.pkg));
                 one.setContentDescription(action + " " + app.label);
-                one.setEnabled(idle && (fresh || SuiteInstaller.included(this, report, release)));
+                one.setEnabled(idle && (fresh || included(report, release)));
             }
         }
     }
@@ -305,7 +322,7 @@ public final class SuiteUpdatesActivity extends Activity {
             return;
         }
         if (SuiteInstaller.allowed(this)) {
-            SuiteInstaller.submit(this, displayed, pkg, foreground::get);
+            SuiteInstaller.submit(this, displayed, selection, pkg, foreground::get);
             return;
         }
         requestingPermission = true;
@@ -345,6 +362,7 @@ public final class SuiteUpdatesActivity extends Activity {
             SuiteInstaller.message(this, "Could not save the selected update source.");
             return;
         }
+        if (displayed != null) selection.selectNew(displayed, false);
         if (previous != null && !Uri.parse(previous).equals(tree))
             releaseFolder(Uri.parse(previous));
         if (SuiteUpdateJob.enabled(this)) SuiteUpdateJob.configure(this, true);
